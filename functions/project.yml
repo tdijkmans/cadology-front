@@ -1,0 +1,10 @@
+packages:
+  - name: default
+    functions:
+      - name: Cadology-Serverless
+        runtime: nodejs:24
+        main: main
+        web: true
+        limits:
+          timeout: 60000
+          memory: 256

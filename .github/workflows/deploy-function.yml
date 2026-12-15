@@ -1,0 +1,55 @@
+name: Cadology function
+
+on:
+  pull_request:
+    paths:
+      - 'functions/**'
+      - '.github/workflows/deploy-function.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test functions/cadology.test.mjs
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cadology-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - name: Deploy to the existing Amsterdam namespace
+        run: |
+          doctl serverless install
+          doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e
+          doctl serverless deploy functions
+      - name: Verify the public endpoint
+        run: |
+          curl -fsS --retry 3 --max-time 20 \
+            'https://faas-ams3-2a2df116.doserverless.co/api/v1/web/fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e/default/Cadology-Serverless' \
+            | jq -e '.service == "Cadology" and (.routes | index("/current/:chipCode") != null)'
