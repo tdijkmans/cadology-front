@@ -1,5 +1,4 @@
-import { CommonModule } from '@angular/common';
-import { Component, Input, type OnChanges } from '@angular/core';
+import { Component, Input, type OnChanges, inject } from '@angular/core';
 import { Activity, StatisticsService } from '@services/index';
 import { type Color, LineChartModule } from '@swimlane/ngx-charts';
 import * as shape from 'd3-shape';
@@ -10,16 +9,13 @@ import type { Result } from './histochart.interface';
 
 @Component({
   selector: 'cad-histochart',
-  imports: [
-    LineChartModule,
-    CommonModule,
-    ChartheaderComponent,
-    ChartcontainerComponent,
-  ],
+  imports: [LineChartModule, ChartheaderComponent, ChartcontainerComponent],
   templateUrl: './histochart.component.html',
   styleUrl: './histochart.component.scss',
 })
 export class HistochartComponent implements OnChanges {
+  private s = inject(StatisticsService);
+
   @Input({ required: true }) currentActivity: Activity | null = null;
   @Input({ required: true }) prevActivities: Activity[] = [];
   @Input({ required: true }) curActivities: Activity[] = [];
@@ -29,8 +25,6 @@ export class HistochartComponent implements OnChanges {
   scheme = {
     domain: [theme.accentcolor, theme.secondarycolor, theme.subtlecolor],
   } as Color;
-
-  constructor(private s: StatisticsService) {}
 
   ngOnChanges() {
     if (!this.currentActivity?.laps) {

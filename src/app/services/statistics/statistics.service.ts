@@ -35,7 +35,7 @@ export class StatisticsService {
     }
 
     for (const bin of bins) {
-      const normalizedCount = bin.count / totalCount;
+      const normalizedCount = totalCount ? bin.count / totalCount : 0;
       // Round to 1 decimal place
       const roundedNormalizedCount = Math.round(normalizedCount * 1000) / 10;
       bin.normalizedCount = roundedNormalizedCount;

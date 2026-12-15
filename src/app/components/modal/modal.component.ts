@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { ActivitieslistComponent } from '@components/activitieslist/activitieslist.component';
 import { TabComponent } from '@components/tabs/tab/tab.component';
 import { TabsComponent } from '@components/tabs/tabs.component';
@@ -48,6 +48,9 @@ type SortDirection = 'asc' | 'desc';
   ],
 })
 export class ModalComponent implements OnInit {
+  ui = inject(UiService);
+  d = inject(DataService);
+
   public tabs = [] as TabsComponent['tabs'];
   public sortOptions = [
     { label: 'Datum', value: 'startTime' },
@@ -64,10 +67,7 @@ export class ModalComponent implements OnInit {
   sortedActivities$;
   theme = theme;
 
-  constructor(
-    public ui: UiService,
-    public d: DataService,
-  ) {
+  constructor() {
     this.sortedActivities$ = combineLatest([
       this.d.currentData$.pipe(
         startWith({ curActivities: [], prevActivities: [] }),

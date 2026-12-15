@@ -5,7 +5,9 @@
     'badge--best': hasTrophy,
   }"
 >
-  <ng-icon *ngIf="hasTrophy" name="letsTrophy" size="16" />
+  @if (hasTrophy) {
+    <ng-icon name="letsTrophy" size="16" />
+  }
   <p>{{ value }} {{ unit }}</p>
   <div class="badge__fill" [ngStyle]="{ width: percentage + '%' }"></div>
 </div>

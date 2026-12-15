@@ -14,15 +14,15 @@ import { DataService, PersistenceService, UiService } from '@services/index';
   viewProviders: [provideIcons({ letsCloseSquare })],
 })
 export class DrawerComponent {
+  ui = inject(UiService);
+  private d = inject(DataService);
+  private p = inject(PersistenceService);
+
   private destroyRef = inject(DestroyRef);
   errorMessage = '';
   chipInput = '';
 
-  constructor(
-    public ui: UiService,
-    private d: DataService,
-    private p: PersistenceService,
-  ) {
+  constructor() {
     this.d.chipCode$.subscribe((chipCode) => {
       this.chipInput = chipCode || '';
     });

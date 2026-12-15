@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +20,6 @@ import { ModalComponent } from './components/modal/modal.component';
   imports: [
     AppMenuComponent,
     RouterOutlet,
-    CommonModule,
     DrawerComponent,
     FormsModule,
     ModalComponent,
@@ -33,12 +31,10 @@ import { ModalComponent } from './components/modal/modal.component';
   ],
 })
 export class AppComponent implements OnInit {
-  private destroyRef = inject(DestroyRef);
+  ui = inject(UiService);
+  private d = inject(DataService);
 
-  constructor(
-    public ui: UiService,
-    private d: DataService,
-  ) {}
+  private destroyRef = inject(DestroyRef);
 
   ngOnInit() {
     this.initApp();

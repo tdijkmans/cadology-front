@@ -1,6 +1,6 @@
 # CadologyFront
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.11.
+Use Node.js 24.15 or newer in the 24.x line. Run `npm ci` to install the locked dependencies.
 
 ## Development server
 
@@ -16,7 +16,7 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 
 ## Running unit tests
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Run `npm test -- --watch=false` to run Angular tests with Vitest and jsdom. Run `node --test functions/cadology.test.mjs` to check the function.
 
 ## Running end-to-end tests
 

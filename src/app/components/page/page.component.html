@@ -1,7 +1,7 @@
 <div class="page">
-  <ng-content *ngIf="!isLoading; else loadingTemplate"></ng-content>
-
-  <ng-template #loadingTemplate>
+  @if (!isLoading) {
+    <ng-content></ng-content>
+  } @else {
     <div class="loading">
       <svg
         width="100px"
@@ -14,5 +14,5 @@
       </svg>
       <span class="loading-text">laden...</span>
     </div>
-  </ng-template>
+  }
 </div>

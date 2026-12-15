@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { letsArrowLeft, letsArrowRight } from '@ng-icons/lets-icons/regular';
 
@@ -9,17 +9,19 @@ import {
   DataService,
   StatisticsService,
 } from '@services/index';
-import { CardComponent } from '../card/card.component';
 
 @Component({
   selector: 'cad-activitystats',
-  imports: [CommonModule, NgIconComponent, CardComponent],
+  imports: [CommonModule, NgIconComponent],
   providers: [StatisticsService],
   templateUrl: './activitystats.component.html',
   styleUrl: './activitystats.component.scss',
   viewProviders: [provideIcons({ letsArrowRight, letsArrowLeft })],
 })
 export class ActivitystatsComponent {
+  d = inject(DataService);
+  s = inject(StatisticsService);
+
   isMostRecent = false;
   isOldest = false;
 
@@ -28,10 +30,7 @@ export class ActivitystatsComponent {
   totalActivities = 0;
   currentActivity = {} as Activity;
 
-  constructor(
-    public d: DataService,
-    public s: StatisticsService,
-  ) {
+  constructor() {
     this.d.currentData$.subscribe((data) => {
       const [isMostRecent, isOldest] = this.identifyBoundaries(data);
       this.isMostRecent = isMostRecent;

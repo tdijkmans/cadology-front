@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import {
+  Component,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  inject,
+} from '@angular/core';
 import { DatabadgeComponent } from '@components/databadge/databadge.component';
 import { provideIcons } from '@ng-icons/core';
 import { letsTrophy } from '@ng-icons/lets-icons/regular';
@@ -22,6 +28,9 @@ interface ActivityStatus {
   viewProviders: [provideIcons({ letsTrophy })],
 })
 export class ActivitieslistComponent implements OnChanges {
+  d = inject(DataService);
+  ui = inject(UiService);
+
   currentActivity$: Observable<Activity>;
 
   @Input({ required: true }) activities: Activity[] = [];
@@ -33,10 +42,7 @@ export class ActivitieslistComponent implements OnChanges {
 
   activityStatuses: ActivityStatus[] = [];
 
-  constructor(
-    public d: DataService,
-    public ui: UiService,
-  ) {
+  constructor() {
     this.currentActivity$ = this.d.currentActivity$;
   }
 

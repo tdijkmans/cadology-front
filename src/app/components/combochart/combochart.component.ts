@@ -64,6 +64,10 @@ import { ChartnavigationComponent } from '../chart/chartnavigation/chartnavigati
 export class CombochartComponent
   implements OnChanges, OnInit, OnDestroy, AfterViewInit
 {
+  ui = inject(UiService);
+  s = inject(StatisticsService);
+  private el = inject(ElementRef);
+
   private destroyRef = inject(DestroyRef);
 
   @Input({ required: true }) laps: Lap[] = [];
@@ -92,12 +96,6 @@ export class CombochartComponent
       this.lineChart.update();
     }
   });
-
-  constructor(
-    public ui: UiService,
-    public s: StatisticsService,
-    private el: ElementRef,
-  ) {}
 
   ngOnInit() {
     this.ui

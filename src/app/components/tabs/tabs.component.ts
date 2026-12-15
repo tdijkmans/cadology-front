@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, inject } from '@angular/core';
 import { CircleBadgeComponent } from '@components/circle-badge/circle-badge.component';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import {
@@ -32,10 +32,10 @@ import { Tab } from './tabs.inteface';
   ],
 })
 export class TabsComponent implements OnInit {
+  ui = inject(UiService);
+
   @Input({ required: true }) tabs: Tab[] = [];
   @Input({ required: true }) groupId!: string;
-
-  constructor(public ui: UiService) {}
 
   setSelectedTab(tabId: Tab['id']) {
     this.ui.setActiveTab(this.groupId, tabId);

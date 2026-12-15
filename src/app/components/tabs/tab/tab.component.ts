@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { UiService } from '@services/index';
 
 @Component({
@@ -9,8 +9,8 @@ import { UiService } from '@services/index';
   styleUrl: './tab.component.scss',
 })
 export class TabComponent {
+  t = inject(UiService);
+
   @Input({ required: true }) tabId = '';
   @Input({ required: true }) groupId = '';
-
-  constructor(public t: UiService) {}
 }

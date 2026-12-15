@@ -28,17 +28,19 @@ import { ChartheaderComponent } from '../chart/chartheader/chartheader.component
   styleUrl: './checklist.component.scss',
 })
 export class ChecklistComponent implements OnInit {
+  d = inject(DataService);
+  i = inject(InstructionService);
+  private fb = inject(FormBuilder);
+
   @Input({ required: true }) currentActivity: Activity | null = null;
   private destroyRef = inject(DestroyRef);
 
   formGroup: FormGroup<{ myChecklist: FormArray<FormControl<number>> }>;
   checklist: CheckListItem[] = [];
 
-  constructor(
-    public d: DataService,
-    public i: InstructionService,
-    private fb: FormBuilder,
-  ) {
+  constructor() {
+    const i = this.i;
+
     const formControls = i.checklist.map(
       () => new FormControl(0, { nonNullable: true }),
     );

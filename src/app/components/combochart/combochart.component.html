@@ -3,40 +3,40 @@
     {{ selectedLap?.originalValue | number: "1.0-2" }}
     {{ type === "speed" ? "km/u" : "sec" }}
   </p>
-  <ng-icon
-    *ngIf="selectedLap?.seq === fastestLap?.seq"
-    name="letsTrophy"
-    size="24"
-  />
+  @if (selectedLap?.seq === fastestLap?.seq) {
+    <ng-icon name="letsTrophy" size="24" />
+  }
 
-  <ng-container *ngIf="selectedLap?.seq === progressiveStreak?.[0]?.seq">
+  @if (selectedLap?.seq === progressiveStreak?.[0]?.seq) {
     <p>{{ progressiveStreak.length }} progressieve ronden</p>
     <ng-icon name="letsLightningAlt" size="24" />
-  </ng-container>
+  }
 </cad-chartheader>
 
 <cad-chartcontainer>
   <div class="combo-chart-container">
-    <div class="combo-chart" *ngIf="sortBy === 'sequential'">
-      <ngx-charts-line-chart
-        #lineChart
-        [scheme]="schemeTwo"
-        [showXAxisLabel]="false"
-        [showYAxisLabel]="false"
-        [showGridLines]="false"
-        [xAxis]="true"
-        [yAxis]="true"
-        [yScaleMax]="yScaleMax"
-        [yScaleMin]="yScaleMin"
-        [xAxisLabel]="''"
-        [results]="rollingLapData"
-        [legend]="false"
-        [legendTitle]="''"
-        [tooltipDisabled]="true"
-        [gradient]="false"
-        [style]="{ fill: 'none' }"
-      />
-    </div>
+    @if (sortBy === "sequential") {
+      <div class="combo-chart">
+        <ngx-charts-line-chart
+          #lineChart
+          [scheme]="schemeTwo"
+          [showXAxisLabel]="false"
+          [showYAxisLabel]="false"
+          [showGridLines]="false"
+          [xAxis]="true"
+          [yAxis]="true"
+          [yScaleMax]="yScaleMax"
+          [yScaleMin]="yScaleMin"
+          [xAxisLabel]="''"
+          [results]="rollingLapData"
+          [legend]="false"
+          [legendTitle]="''"
+          [tooltipDisabled]="true"
+          [gradient]="false"
+          [style]="{ fill: 'none' }"
+        />
+      </div>
+    }
     <div class="combo-chart">
       <ngx-charts-bar-vertical
         #barChart
@@ -67,8 +67,12 @@
     <ng-icon name="letsLightningAlt" size="24" />
   </button>
   <button class="btn btn-subtle" (click)="toggleSort()">
-    <ng-icon *ngIf="sortBy === 'duration'" name="letsSortUp" size="24" />
-    <ng-icon *ngIf="sortBy === 'sequential'" name="letsSortDown" size="24" />
+    @if (sortBy === "duration") {
+      <ng-icon name="letsSortUp" size="24" />
+    }
+    @if (sortBy === "sequential") {
+      <ng-icon name="letsSortDown" size="24" />
+    }
   </button>
   <button class="btn btn-subtle" (click)="selectNextBar()">
     <ng-icon name="letsArrowRight" size="24" />

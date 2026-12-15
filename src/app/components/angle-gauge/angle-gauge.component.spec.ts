@@ -13,6 +13,12 @@ describe('AngleGaugeComponent', () => {
 
     fixture = TestBed.createComponent(AngleGaugeComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('data', {
+      name: 'Angle',
+      value: 120,
+      color: '#ff4500',
+    });
+    fixture.componentRef.setInput('title', 'Angle');
     fixture.detectChanges();
   });
 

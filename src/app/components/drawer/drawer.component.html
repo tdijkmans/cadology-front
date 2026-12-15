@@ -1,10 +1,11 @@
-<div
-  *ngIf="ui.drawerOpen$ | async"
-  class="d-overlay"
-  (click)="ui.toggleDrawer()"
-  tabindex="0"
-  (keyup)="ui.toggleDrawer()"
-></div>
+@if (ui.drawerOpen$ | async) {
+  <div
+    class="d-overlay"
+    (click)="ui.toggleDrawer()"
+    tabindex="0"
+    (keyup)="ui.toggleDrawer()"
+  ></div>
+}
 
 <div class="d-menu" [ngClass]="{ 'd-menu--open': ui.drawerOpen$ | async }">
   <div>
@@ -24,9 +25,11 @@
     </form>
     <button class="d-button" (click)="onClick(chipInput)">Ophalen</button>
 
-    <span class="text-error mx-1" *ngIf="errorMessage">
-      {{ errorMessage }}
-    </span>
+    @if (errorMessage) {
+      <span class="text-error mx-1">
+        {{ errorMessage }}
+      </span>
+    }
   </div>
   <button (click)="clearCache()" class="btn-inverse">Cache verwijderen</button>
 </div>
