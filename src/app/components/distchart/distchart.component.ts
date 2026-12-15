@@ -37,7 +37,10 @@ export class DistchartComponent implements OnChanges {
 
   initializeData() {
     const { laps, totalTrainingTime } = this.currentActivity;
-    const cumulativeDistance = this.s.getCumulatingDistance(laps);
+    const cumulativeDistance = this.s.getCumulatingDistance(
+      laps,
+      this.currentActivity.trackLength,
+    );
     this.results = [
       {
         name: 'Totale afstand',
@@ -48,7 +51,10 @@ export class DistchartComponent implements OnChanges {
         })),
       },
     ];
-    this.totalDistance = this.s.distanceFromLapCount(laps.length);
+    this.totalDistance = this.s.distanceFromLapCount(
+      this.currentActivity.lapCount,
+      this.currentActivity.trackLength,
+    );
     this.totalTrainingTime = this.s.formattedTime(totalTrainingTime);
   }
 

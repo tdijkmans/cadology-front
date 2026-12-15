@@ -53,14 +53,16 @@ export class DistchartSeasonComponent implements OnChanges {
     this.totalTrainingHrPrev =
       prev[prev.length - 1]?.cumulativeTrainingMinutes / 60;
 
-    // one year in milliseconds (365 days) to normalize the x-axis
-    const seasonDelta = 31536000000;
+    const align = (time: number) => {
+      const date = new Date(time);
+      return date.setUTCFullYear(date.getUTCFullYear() - 1);
+    };
 
     this.results = [
       {
         name: 'Totale afstand',
         series: cur.map((d) => ({
-          name: d.time - seasonDelta,
+          name: align(d.time),
           trueDate: d.time,
           value: d.cumulativeDistance,
           customText: `${d.lapCount} rondes`,

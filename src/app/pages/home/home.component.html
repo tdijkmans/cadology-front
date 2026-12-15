@@ -1,106 +1,673 @@
-@if ((d.chipCode$ | async) === null) {
-  <div class="app-void-content">
-    <span class="text-secondary mx-1">
-      <span>🥶</span>
-      <button
-        class="app-void-button"
-        (click)="ui.openDrawer()"
-        (keyup)="ui.openDrawer()"
-      >
-        Vul je transponder code in.
+<div class="cad">
+  <header>
+    <button class="brand" (click)="go(0)">
+      <svg viewBox="0 0 42 32" width="38" aria-hidden="true">
+        <g
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          transform="skewX(-19)"
+        >
+          <rect x="11" y="4" width="31" height="24" rx="12" />
+          <path d="M37 11H24a5 5 0 0 0 0 10h10" />
+        </g></svg
+      >Cadology
+    </button>
+    @if (s.active(); as chip) {
+      <button class="chip" (click)="go(4)">
+        <i></i>{{ chip.name || chip.code }} <span>⌄</span>
       </button>
-    </span>
-  </div>
-}
-
-<cad-page [isLoading]="(d.status$ | async) === 'loading'">
-  @if (d.currentData$ | async; as d) {
-    @if (d.currentActivity.laps && d.currentActivity.activityId) {
-      <cad-activitystats class="stats-container" />
     }
+  </header>
 
-    <div class="py-1">
-      <cad-tabs [tabs]="tabs" [groupId]="'home'">
-        <cad-tab [tabId]="'lapTime'" [groupId]="'home'">
-          <cad-card>
-            <cad-combochart
-              [laps]="d.currentActivity.laps"
-              [type]="'lapTime'"
-              [yScaleMax]="100"
-              [yScaleMin]="25"
+  <main>
+    @if (s.storageError()) {
+      <p role="alert">
+        Opslaan op dit apparaat mislukt. Controleer je browseropslag.
+      </p>
+    }
+    @if (!s.code() || page() === 4) {
+      @if (!s.code()) {
+        <section class="hero intro">
+          <div class="eyebrow">Mijn ijstijden</div>
+          <h1>Elke ronde<br />vertelt iets.</h1>
+          <p>
+            Bekijk je tempo, vind je beste reeksen en volg je ontwikkeling op
+            het ijs.
+          </p>
+          <svg viewBox="0 0 360 112" aria-hidden="true">
+            <path
+              d="M0 85 12 70 22 80 37 36 51 46 63 42 79 48 93 45 100 48 121 18 142 30 157 28 174 40 192 44 206 20 215 27 231 17 251 27 268 53 280 60 290 49 303 72 319 51 334 68 360 70"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
             />
-          </cad-card>
-        </cad-tab>
-        @if (d.currentActivity.laps) {
-          <cad-tab [tabId]="'speed'" [groupId]="'home'">
-            <cad-card>
-              <cad-combochart
-                [laps]="d.currentActivity.laps"
-                [type]="'speed'"
-                [yScaleMax]="40"
-                [yScaleMin]="5"
-              />
-            </cad-card>
-          </cad-tab>
+            <circle cx="231" cy="17" r="6" fill="currentColor" />
+          </svg>
+        </section>
+      } @else {
+        <h1>Mijn profiel</h1>
+        <section>
+          <h2>Transponders</h2>
+          @for (c of s.chips(); track c.code) {
+            <div class="device">
+              <button class="row wide" (click)="switch(c.code)">
+                <b>{{ c.name || c.code }}</b><span class="tag">{{
+                  s.code() === c.code ? "Actief" : "Kiezen"
+                }}</span>
+              </button>
+              <small>{{ c.code }}</small>
+              <div class="row">
+                <input
+                  aria-label="Naam transponder"
+                  placeholder="Naam"
+                  maxlength="24"
+                  [value]="c.name"
+                  (change)="s.rename(c.code, $any($event.target).value)"
+                />
+                @if (removing === c.code) {
+                  <button class="link danger" (click)="remove(c.code)">
+                    Bevestig</button
+                  ><button class="link" (click)="removing = ''">
+                    Annuleer
+                  </button>
+                } @else {
+                  <button class="link danger" (click)="removing = c.code">
+                    Verwijder
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          <small
+            >Verwijderen wist alleen de koppeling. Je notities en beoordelingen
+            blijven op dit apparaat.</small
+          >
+        </section>
+      }
+      <section>
+        <h2>
+          {{ s.code() ? "Transponder toevoegen" : "Koppel je transponder" }}
+        </h2>
+        <form (ngSubmit)="add()">
+          <label
+            >Transpondercode<input
+              required
+              maxlength="64"
+              name="chip"
+              [(ngModel)]="chip"
+              autocapitalize="characters"
+              placeholder="Bijv. AB-12345"
+          /></label>
+          <label
+            >Naam (optioneel)<input
+              maxlength="24"
+              name="name"
+              [(ngModel)]="name"
+              placeholder="Bijv. Mijn schaatsen"
+          /></label>
+          @if (s.invalid()) {
+            <p role="alert">{{ s.invalid() }}</p>
+          }
+          <button class="primary wide">Trainingen ophalen →</button>
+        </form>
+        <small
+          >Je code gaat naar de Cadology API om je MYLAPS-trainingen op te
+          halen. Je profiel en notities blijven in deze browser.</small
+        >
+      </section>
+      @if (s.legacyNotes.length) {
+        <section>
+          <h2>Eerdere losse notities</h2>
+          @for (n of s.legacyNotes; track $index) {
+            <p>{{ n }}</p>
+          }
+        </section>
+      }
+    } @else {
+      @if (s.busy()) {
+        <div class="loading" role="status">Trainingen ophalen…</div>
+      }
+      @for (status of [s.current(), s.previous()]; track $index) {
+        @if (status.message) {
+          <div role="alert">
+            {{ $first ? "Dit seizoen" : "Vorig seizoen" }} ·
+            {{ status.message }}
+            <button class="link" (click)="refresh()">Opnieuw</button>
+          </div>
         }
-
-        @if (d.currentActivity.laps) {
-          <cad-tab [tabId]="'distance'" [groupId]="'home'">
-            <cad-card>
-              <cad-distchart [currentActivity]="d.currentActivity" />
-            </cad-card>
-          </cad-tab>
-        }
-
-        <cad-tab [tabId]="'myNotes'" [groupId]="'home'">
-          <cad-card>
-            <cad-checklist [currentActivity]="d.currentActivity" />
-          </cad-card>
-        </cad-tab>
-      </cad-tabs>
-    </div>
-
-    <div class="py-1">
-      <cad-tabs [tabs]="tabsTwo" [groupId]="'home2'">
-        <cad-tab [tabId]="'allChecks'" [groupId]="'home2'">
-          <cad-card>
-            <cad-checkliststats />
-          </cad-card>
-        </cad-tab>
-
-        <cad-tab [tabId]="'freeNotes'" [groupId]="'home2'">
-          <cad-card>
-            <cad-notes [currentActivity]="d.currentActivity" />
-          </cad-card>
-        </cad-tab>
-
-        <cad-tab [tabId]="'season'" [groupId]="'home2'">
-          <cad-card>
-            <cad-histochart
-              [curActivities]="d.curActivities"
-              [prevActivities]="d.prevActivities"
-              [currentActivity]="d.currentActivity"
-            />
-          </cad-card>
-        </cad-tab>
-
-        <cad-tab [tabId]="'distSeason'" [groupId]="'home2'">
-          <cad-card>
-            @if (d.currentActivity.laps) {
-              <cad-distchart-season
-                [curActivities]="d.curActivities"
-                [prevActivities]="d.prevActivities"
-                [currentActivity]="d.currentActivity"
-              />
+      }
+      @if (!s.rows().length && !s.busy()) {
+        <section>
+          <h2>Geen trainingen geladen</h2>
+          <p>Controleer je transpondercode of kies een andere transponder.</p>
+          <button class="primary" (click)="go(4)">Naar profiel</button>
+          <button class="link" (click)="refresh()">Verversen</button>
+        </section>
+      }
+      @if (a(); as ride) {
+        @switch (page()) {
+          @case (0) {
+            <div class="row heading">
+              <h1>
+                {{ ride === s.rows()[0] ? "Laatste training" : "Training" }}
+              </h1>
+              <button class="link" [disabled]="s.busy()" (click)="refresh()">
+                ↻ Vernieuwen
+              </button>
+            </div>
+            <section class="hero">
+              <div class="eyebrow">{{ date(ride) }}</div>
+              <h2>{{ ride.location }}</h2>
+              <div class="distance">{{ km(ride) }} <span>km</span></div>
+              <div class="herorow">
+                <div>
+                  <b>{{ ride.lapCount }}</b>Rondes
+                </div>
+                <div>
+                  <b>{{ ride.totalTrainingTime || "–" }}</b>Duur
+                </div>
+                <div>
+                  <b>{{ ride.trackLength || "–" }} m</b>Baanlengte
+                </div>
+              </div>
+            </section>
+            <div class="metrics">
+              <div>
+                Snelste ronde<b
+                  >{{ num(ride.bestLap.duration, 3) }} <em>s</em></b
+                >
+              </div>
+              <div>
+                Gem. snelheid<b
+                  >{{ num(ride.averageSpeed, 2) }} <em>km/u</em></b
+                >
+              </div>
+              <div>
+                Hoogste snelheid<b
+                  >{{
+                    valid(ride.bestLap.speed) ? num(ride.bestLap.speed, 2) : "–"
+                  }}
+                  <em>km/u</em></b
+                >
+              </div>
+              <div>
+                Mediaan<b>{{ num(ride.medianTime, 3) }} <em>s</em></b>
+              </div>
+            </div>
+            @if (!ride.trackLength) {
+              <p role="alert">
+                Baanlengte onbekend. Afstand en records zijn niet berekend.
+              </p>
             }
-          </cad-card>
-        </cad-tab>
-      </cad-tabs>
-    </div>
-    <div class="pb-2">
-      <cad-card>
-        <cad-notes [currentActivity]="d.currentActivity" />
-      </cad-card>
-    </div>
+            @if (ride.laps.length) {
+              <section id="rondes">
+                <cad-lap-chart
+                  [activity]="ride"
+                  [(cursor)]="cursor"
+                  [range]="range()"
+                />
+                <div class="divider"></div>
+                <div class="row">
+                  <h3>Selectie</h3>
+                  @if (stats().fastest >= 0) {
+                    <button
+                      class="link"
+                      (click)="
+                        focusRange({
+                          start: stats().fastest,
+                          end: stats().fastest,
+                        })
+                      "
+                    >
+                      Snelste
+                    </button>
+                  }
+                  <button
+                    class="link"
+                    (click)="first = 1; last = ride.laps.length; edit()"
+                  >
+                    Alle rondes
+                  </button>
+                </div>
+                <div class="pair">
+                  <label
+                    >Van ronde<input
+                      type="number"
+                      min="1"
+                      [max]="ride.laps.length"
+                      [(ngModel)]="first"
+                      (ngModelChange)="edit()"
+                  /></label>
+                  <label
+                    >Tot en met<input
+                      type="number"
+                      [min]="first"
+                      [max]="ride.laps.length"
+                      [(ngModel)]="last"
+                      (ngModelChange)="edit()"
+                  /></label>
+                </div>
+                <div class="row bounds">
+                  <button (click)="mark(true)">
+                    Start bij {{ cursor() + 1 }}
+                  </button>
+                  <button (click)="mark(false)">
+                    Einde bij {{ cursor() + 1 }}
+                  </button>
+                </div>
+                @if (validRange()) {
+                  <p class="summary">
+                    {{ last - first + 1 }}
+                    {{ first === last ? "ronde" : "rondes" }} ·
+                    {{
+                      ride.trackLength
+                        ? num(
+                            ((last - first + 1) * ride.trackLength) / 1000,
+                            2
+                          ) + " km"
+                        : "–"
+                    }}
+                    ·
+                    {{
+                      rangeStats().complete ? clock(rangeStats().total) : "–"
+                    }}
+                    <br />Gem.
+                    {{
+                      rangeStats().complete ? num(rangeStats().mean, 2) : "–"
+                    }}
+                    s per ronde
+                  </p>
+                } @else {
+                  <p role="alert">
+                    Kies een geldige reeks van 1 tot {{ ride.laps.length }}.
+                  </p>
+                }
+                <div class="row">
+                  <select aria-label="Bloktype" [(ngModel)]="label">
+                    @for (type of labels; track type) {
+                      <option>{{ type }}</option>
+                    }
+                  </select>
+                  <button
+                    class="primary"
+                    (click)="saveBlock()"
+                    [disabled]="!validRange()"
+                  >
+                    Blok opslaan
+                  </button>
+                </div>
+                @if (saved()) {
+                  <small role="status">{{ saved() }}</small>
+                }
+              </section>
+              <section>
+                <div class="row">
+                  <h2>Trainingsblokken</h2>
+                  @if (s.journal().blocks) {
+                    <button
+                      class="link"
+                      (click)="s.update({ blocks: undefined }); saved.set('')"
+                    >
+                      Herstel indeling
+                    </button>
+                  }
+                </div>
+                <small
+                  >Schatting op basis van rondetijd. Kies een blok om grenzen of
+                  type te wijzigen.</small
+                >
+                <details class="method">
+                  <summary>Hoe werkt de indeling?</summary>
+                  <small
+                    >Ten opzichte van de mediaan valt een ronde vanaf 65% langer
+                    onder pauze, boven 10% langer onder herstel en meer dan 6%
+                    korter onder interval. Eén snelle ronde heet versnelling.
+                    Rustige rondes aan het begin of einde heten in- of
+                    uitrijden. De overige rondes vormen duurblokken.</small
+                  >
+                </details>
+                <div class="strip">
+                  @for (b of blockRows(); track b.start) {
+                    <span
+                      [style.flex]="b.end - b.start + 1"
+                      [attr.data-kind]="b.label"
+                    ></span>
+                  }
+                </div>
+                <div class="scroll">
+                  @for (b of blockRows(); track b.start) {
+                    <button
+                      class="listrow"
+                      (click)="focusRange(b, b.label)"
+                      [class.chosen]="
+                        range()[0] === b.start && range()[1] === b.end
+                      "
+                    >
+                      <i [attr.data-kind]="b.label"></i><b>{{ b.label }}</b
+                      ><small>{{ b.start + 1 }}–{{ b.end + 1 }}</small
+                      ><strong>{{
+                        b.stats.complete ? num(b.stats.mean, 2) + " s" : "–"
+                      }}</strong
+                      ><span>›</span>
+                    </button>
+                  }
+                </div>
+              </section>
+              <section class="insight">
+                <div class="eyebrow">Analyse · deze training</div>
+                @for (line of insights(); track line) {
+                  <p>{{ line }}</p>
+                }
+                <button class="link" (click)="go(3)">
+                  Techniek beoordelen →
+                </button>
+              </section>
+              @if (session().length) {
+                <section>
+                  <h2>Beste reeksen</h2>
+                  <small
+                    >Tik op een resultaat om de rondes te bekijken. Tijden in
+                    min:sec of seconden.</small
+                  >
+                  @for (e of session(); track $index) {
+                    <button class="listrow" (click)="focusRange(e)">
+                      <b>{{ title(e) }}</b><small
+                        >{{ e.start + 1 }}–{{ e.end + 1 }}</small
+                      ><strong>{{ result(e) }}</strong
+                      ><span>›</span>
+                    </button>
+                  }
+                  <small
+                    >≈ Geschat met constante snelheid binnen een deelronde. De
+                    selectie toont de hele rondes.</small
+                  >
+                </section>
+              }
+              <section>
+                <button
+                  class="row wide"
+                  (click)="detail.set(!detail())"
+                  [attr.aria-expanded]="detail()"
+                >
+                  <h2>Alle rondetijden</h2>
+                  <span>{{ detail() ? "−" : "+" }}</span>
+                </button>
+                @if (detail()) {
+                  <div class="scroll">
+                    @for (l of ride.laps; track $index) {
+                      <button
+                        class="listrow"
+                        (click)="focusRange({ start: $index, end: $index })"
+                      >
+                        <b>Ronde {{ l.lapNr }}</b
+                        ><small
+                          >{{ num(speed(l, ride.trackLength)) }} km/u</small
+                        ><strong>{{ clock(l.duration) }} s</strong>
+                      </button>
+                    }
+                  </div>
+                  @if (ride.trackLength) {
+                    <cad-distchart [currentActivity]="ride" />
+                  }
+                }
+              </section>
+            } @else {
+              <section>Geen individuele rondetijden beschikbaar.</section>
+            }
+            <section>
+              <label
+                >Trainingsnotitie<textarea
+                  rows="3"
+                  placeholder="Wat viel je op op het ijs?"
+                  [value]="s.journal().note"
+                  (input)="s.update({ note: $any($event.target).value })"
+                ></textarea>
+              </label>
+              <small>Automatisch bewaard op dit apparaat.</small>
+            </section>
+          }
+          @case (1) {
+            <h1>Trainingen</h1>
+            <section>
+              <input
+                aria-label="Zoek training"
+                placeholder="Zoek op ijsbaan of datum"
+                [ngModel]="filter()"
+                (ngModelChange)="filter.set($event)"
+              />
+              <div class="toggle filters">
+                @for (type of ["Beide", "Huidig", "Vorig"]; track type) {
+                  <button
+                    [attr.aria-pressed]="season() === type"
+                    (click)="season.set(type)"
+                  >
+                    {{ type }}
+                  </button>
+                }
+              </div>
+              <label
+                >Sorteren op<select
+                  [ngModel]="order()"
+                  (ngModelChange)="order.set($event)"
+                >
+                  @for (
+                    sort of [
+                      "Meest recent",
+                      "Afstand",
+                      "Topsnelheid",
+                      "Aantal rondes",
+                    ];
+                    track sort
+                  ) {
+                    <option>{{ sort }}</option>
+                  }
+                </select></label
+              >
+              <small
+                >{{ filtered().length }}
+                {{ filtered().length === 1 ? "training" : "trainingen" }}</small
+              >
+              @for (r of filtered(); track r.activityId) {
+                <button class="listrow history" (click)="open(r)">
+                  <b
+                    >{{ r.location
+                    }}<small>{{ date(r) }} · {{ r.lapCount }} rondes</small></b
+                  ><strong>{{ km(r) }} km</strong><span>›</span>
+                </button>
+              } @empty {
+                <p>Geen trainingen voor deze selectie.</p>
+              }
+            </section>
+          }
+          @case (2) {
+            <h1>Prestaties</h1>
+            <label
+              >IJsbaan<select
+                [ngModel]="rink()"
+                (ngModelChange)="rink.set($event)"
+              >
+                <option value="">Alle ijsbanen</option>
+                @for (r of rinks(); track r) {
+                  <option>{{ r }}</option>
+                }
+              </select></label
+            >
+            @if (comparison(); as c) {
+              <section>
+                <h2>Seizoenen</h2>
+                <div class="compare">
+                  @for (t of c.summaries; track $index) {
+                    <div>
+                      <small
+                        ><i></i>{{ year - $index }} /
+                        {{ year - $index + 1 }}</small
+                      ><strong>{{ num(t.distance / 1000, 2) }} km</strong
+                      ><small
+                        >{{ t.count }}
+                        {{ t.count === 1 ? "training" : "trainingen" }}<br />{{
+                          t.laps
+                        }}
+                        rondes<br />{{ num(t.seconds / 3600) }} uur</small
+                      >
+                      @if (t.missing) {
+                        <small>{{ t.missing }} zonder afstand</small>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="bars">
+                  @for (m of months; track m; let i = $index) {
+                    <button
+                      (click)="month.set(i)"
+                      [attr.aria-pressed]="month() === i"
+                      [attr.aria-label]="m + ' vergelijken'"
+                    >
+                      <div>
+                        @for (t of c.summaries; track $index) {
+                          <span
+                            [style.height.%]="(100 * t.months[i]) / c.max"
+                          ></span>
+                        }
+                      </div>
+                      {{ m }}
+                    </button>
+                  }
+                </div>
+                <p class="summary">
+                  {{ months[month()] }} ·
+                  {{ num(c.summaries[0].months[month()] / 1000, 2) }} km
+                  tegenover
+                  {{ num(c.summaries[1].months[month()] / 1000, 2) }} km
+                </p>
+                <small>Juli t/m juni. Het huidige seizoen loopt nog.</small>
+              </section>
+              <section>
+                <h2>Records per seizoen</h2>
+                <small
+                  >Beste aaneengesloten reeks binnen de geladen trainingen. Tik
+                  op een tijd om de rit te openen.</small
+                >
+                <div class="record">
+                  <span>Doel</span><span>Huidig</span><span>Vorig</span>
+                </div>
+                @for (row of c.table; track $index) {
+                  <div class="record">
+                    <b>{{ title(row.e) }}</b>
+                    @for (e of [row.now, row.before]; track $index) {
+                      @if (e) {
+                        <button
+                          [class.win]="e === row.e"
+                          (click)="open(e.activity, e)"
+                        >
+                          {{ result(e) }}
+                        </button>
+                      } @else {
+                        <span>–</span>
+                      }
+                    }
+                  </div>
+                } @empty {
+                  <p>Geen volledige reeksen beschikbaar.</p>
+                }
+                <small
+                  >Blauw geeft de beste prestatie aan. ≈ Deelronde geschat bij
+                  constante snelheid. Baanlengtes kunnen verschillen.</small
+                >
+              </section>
+              @if (
+                c.current.length &&
+                c.previous.length &&
+                !c.summaries[0].missing &&
+                !c.summaries[1].missing
+              ) {
+                <section>
+                  <h2>Opbouw per seizoen</h2>
+                  <cad-distchart-season
+                    [curActivities]="c.current"
+                    [prevActivities]="c.previous"
+                    [currentActivity]="ride"
+                  />
+                </section>
+              }
+              @if ((c.current[0] || c.previous[0])?.laps?.length) {
+                <section>
+                  <h2>Verdeling rondetijden</h2>
+                  <small
+                    >In seconden · {{ date(c.current[0] || c.previous[0]) }} en
+                    beide seizoenen</small
+                  ><cad-histochart
+                    [curActivities]="c.current"
+                    [prevActivities]="c.previous"
+                    [currentActivity]="c.current[0] || c.previous[0]"
+                  />
+                </section>
+              }
+            }
+          }
+          @case (3) {
+            <h1>Techniek</h1>
+            <section>
+              <div class="eyebrow">{{ date(ride) }}</div>
+              <h2>{{ ride.location }}</h2>
+              <small
+                >Beoordeel je techniek van 1 tot 5. Tik nogmaals om te wissen.
+                Gemiddelden gelden voor deze transponder over beide geladen
+                seizoenen.</small
+              >
+              @for (c of ratings(); track c.checkId) {
+                <div class="check">
+                  <details>
+                    <summary>{{ c.name }}</summary>
+                    <p>{{ c.ezelsbruggetje }}</p>
+                    <small>{{ c.effect }}</small>
+                  </details>
+                  <div class="row">
+                    <div class="stars">
+                      @for (n of [1, 2, 3, 4, 5]; track n) {
+                        <button
+                          [attr.aria-label]="c.name + ' ' + n + ' van 5'"
+                          [attr.aria-pressed]="
+                            s.journal().ratings[c.checkId] === n
+                          "
+                          [class.filled]="s.journal().ratings[c.checkId] >= n"
+                          (click)="rate(c.checkId, n)"
+                        >
+                          ★
+                        </button>
+                      }
+                    </div>
+                    <small>Gem. {{ c.mean }} ({{ c.count }})</small>
+                  </div>
+                </div>
+              }
+            </section>
+          }
+        }
+      }
+    }
+  </main>
+  @if (s.code()) {
+    <nav aria-label="Hoofdnavigatie">
+      @for (item of nav; track item.name; let i = $index) {
+        <button
+          [attr.aria-current]="page() === i ? 'page' : null"
+          (click)="go(i)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path [attr.d]="item.path" />
+          </svg>
+          {{ item.name }}
+        </button>
+      }
+    </nav>
   }
-</cad-page>
+</div>

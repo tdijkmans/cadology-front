@@ -49,8 +49,11 @@ export class ActivitystatsComponent {
   identifyBoundaries(data: CurrentData) {
     const { curActivities, prevActivities, currentActivity } = data;
     this.currentActivity = currentActivity;
-    const { laps, activityId, totalTrainingTime } = currentActivity;
-    this.totalDistance = this.s.distanceFromLapCount(laps.length);
+    const { activityId, totalTrainingTime } = currentActivity;
+    this.totalDistance = this.s.distanceFromLapCount(
+      this.currentActivity.lapCount,
+      this.currentActivity.trackLength,
+    );
     this.totalTrainingTime = this.s.formattedTime(totalTrainingTime);
     const currentMostRecent = curActivities.sort(
       (a, b) =>
