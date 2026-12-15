@@ -5,6 +5,8 @@ packages:
         runtime: nodejs:24
         main: main
         web: true
+        environment:
+          HAARLEM_STORAGE: "${HAARLEM_STORAGE}"
         limits:
           timeout: 60000
           memory: 256

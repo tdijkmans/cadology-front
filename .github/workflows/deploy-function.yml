@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - run: npm ci --ignore-scripts --prefix functions/packages/default/Cadology-Serverless
       - run: node --test functions/cadology.test.mjs
 
   deploy:
@@ -44,6 +45,8 @@ jobs:
         with:
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
       - name: Deploy to the existing Amsterdam namespace
+        env:
+          HAARLEM_STORAGE: ${{ secrets.HAARLEM_STORAGE }}
         run: |
           doctl serverless install
           doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e

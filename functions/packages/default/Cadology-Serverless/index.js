@@ -1,3 +1,4 @@
+import {snapshot,storage} from './haarlem.js';
 // Cadology | DigitalOcean Web Function | Node.js 24 | entry point: main
 // GET /skater/:chipCode, /current/:chipCode, /previous/:chipCode
 // Editor test: {"action":"current","chipCode":"YOUR_CODE"}
@@ -31,7 +32,7 @@ function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
 
-async function speedhive(path, signal) {
+export async function speedhive(path, signal) {
   const headers = { Accept: 'application/json', Origin: 'https://sporthive.com' };
   if (process.env.MYLAPS_API_KEY) headers.Apikey = process.env.MYLAPS_API_KEY;
   const response = await fetch(api + path, {
@@ -153,53 +154,17 @@ async function activities(action, chipCode, summary, signal) {
   return { data, meta: { total: data.length, chipCode, fastestLap, mostLaps }, type };
 }
 
-// Public MeesteRonden feed. Never send a user's chip to the source.
-const rinks = new Set(['3930','3279','2838','3111','12','2409','456','2381','2497','1052','2392','2427','1061','2052','2040','2033','2822','3689','304668569']);
-const boards = new Map();
-
-function parseBoard(text) {
-  const [table, time] = text.trim().split('tttfff');
-  const [header, ...lines] = table.split(/<br\s*\/?>/i);
-  const total = header.match(/Total=(\d+);/i);
-  if (!total) fail(502, 'Unrecognized ranking feed');
-  const rows = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    const fields = line.split(';');
-    const [rank, chip, laps, name, today] = fields;
-    if (fields.length !== 5 || !/^[1-9]\d*$/.test(rank) ||
-        !/^[A-Z0-9_-]{1,64}$/i.test(chip) || !/^\d+$/.test(laps) ||
-        !/^\d*$/.test(today) || +rank <= (rows.at(-1)?.rank ?? 0) ||
-        +laps > (rows.at(-1)?.laps ?? Infinity)) fail(502, 'Invalid ranking row');
-    const label = name.replace(/<[^>]*>/g, '').trim().slice(0, 60);
-    rows.push({ rank: +rank, chip: chip.toUpperCase(), laps: +laps, today: +today,
-      name: label && !label.toUpperCase().includes(chip.toUpperCase()) ? label : 'Rijder ' + rank });
-  }
-  if (!rows.length && +total[1]) fail(502, 'Ranking unavailable');
-  return { rows, total: +total[1], time: /^\d\d?:\d\d$/.test(time) ? time : '' };
-}
-
 async function standings(id, mine) {
-  if (!rinks.has(id)) return reply(404, { message: 'Unknown rink' });
+  if (id !== '2822') return reply(404, { message: 'Unknown rink' });
   if (typeof mine !== 'string' || !/^[A-Z0-9_-]{0,64}$/i.test(mine))
     return reply(400, { message: 'Invalid chip' });
+  if (!process.env.HAARLEM_STORAGE) return reply(503, { message: 'Sync not configured' });
   try {
-    let entry = boards.get(id);
-    if (!entry || entry.until <= Date.now()) {
-      const url = 'https://www.vinksite.com/LapsSubs/MRlaps.php?tid=' + id + '&num=900&tfl=1&acc=0';
-      const pending = fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
-        .then(async response => {
-          if (!response.ok) fail(502, 'Ranking unavailable');
-          return parseBoard(await response.text());
-        });
-      entry = { pending, until: Date.now() + 300000 };
-      boards.set(id, entry);
-    }
-    const { rows, total, time } = await entry.pending;
-    return reply(200, { total, time, rows: rows.map(({ chip, ...row }) =>
-      ({ ...row, mine: chip === mine.toUpperCase() })) });
+    const now = new Date();
+    const store = await storage(process.env.HAARLEM_STORAGE, now);
+    const state = await store.read();
+    return state ? reply(200,snapshot(state,now,mine)) : reply(503,{ message:'Awaiting first sync' });
   } catch {
-    boards.delete(id);
     return reply(502, { message: 'Ranking unavailable' });
   }
 }

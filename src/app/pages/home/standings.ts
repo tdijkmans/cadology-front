@@ -3,27 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { TrainingStore } from './training-store';
 
-const rinks = [
-  ['Alkmaar', 2409],
-  ['Assen', 12],
-  ['Breda', 3111],
-  ['Den Haag', 2392],
-  ['Deventer', 2052],
-  ['Eindhoven', 3279],
-  ['Geleen', 304668569],
-  ['Haarlem', 2822],
-  ['Hoorn', 3689],
-  ['Jaap Eden', 2040],
-  ['Kardinge', 2427],
-  ['Leeuwarden', 2381],
-  ['Leiden', 3930],
-  ['Nijmegen', 1052],
-  ['Rotterdam', 2033],
-  ['Thialf', 2497],
-  ['Tilburg', 2838],
-  ['Twente', 456],
-  ['Utrecht', 1061],
-] as const;
 interface Rider {
   rank: number;
   name: string;
@@ -32,8 +11,10 @@ interface Rider {
   mine: boolean;
 }
 interface Board {
-  total: number;
-  time: string;
+  pending: number;
+  processed: number;
+  partial: boolean;
+  updated: string;
   rows: Rider[];
 }
 
@@ -80,15 +61,17 @@ export function goals(rows: ReturnType<typeof ranking>) {
 export class Standings {
   private http = inject(HttpClient);
   private store = inject(TrainingStore);
-  rinks = rinks;
-  rink = signal<string>(
-    rinks.find(([name]) =>
-      this.store
-        .activity()
-        ?.location.toLowerCase()
-        .includes(name.toLowerCase()),
-    )?.[0] ?? 'Leiden',
-  );
+  time = computed(() => {
+    const b = this.board();
+    return b
+      ? new Date(b.updated).toLocaleString('nl-NL', {
+          timeZone: 'Europe/Amsterdam',
+          dateStyle: 'short',
+          timeStyle: 'short',
+        })
+      : '';
+  });
+  waiting = signal(false);
   daily = signal(false);
   board = signal<Board | null>(null);
   failed = signal(false);
@@ -105,21 +88,15 @@ export class Standings {
         (r.mine && 'jij'.includes(query)),
     );
   });
-  source = computed(
-    () =>
-      'https://www.vinksite.com/MeesteRonden.htm?' +
-      encodeURIComponent(this.rink()) +
-      '&long=true',
-  );
   constructor() {
     effect((cleanup) => {
       this.reload();
-      const id = rinks.find(([name]) => name === this.rink())?.[1];
+      this.waiting.set(false);
       this.board.set(null);
       this.failed.set(false);
       this.search.set('');
       const request = this.http
-        .get<Board>(environment.apiUrl + '/standings/' + id, {
+        .get<Board>(environment.apiUrl + '/standings/2822', {
           params: { mine: this.store.code() },
           timeout: 15000,
         })
@@ -128,7 +105,8 @@ export class Standings {
             if (Array.isArray(b?.rows)) this.board.set(b);
             else this.failed.set(true);
           },
-          error: () => this.failed.set(true),
+          error: (e) =>
+            e.status === 503 ? this.waiting.set(true) : this.failed.set(true),
         });
       cleanup(() => request.unsubscribe());
     });

@@ -17,8 +17,11 @@ The public base URL is the Angular production `apiUrl`. GET / returns service me
 
 Treat this directory as the source of truth after rollout. Changes made only in the DigitalOcean editor will be overwritten.
 
-## Rink standings
+## Haarlem pilot
 
-GET /standings/3930 returns the public Leiden season list. The optional query parameter `mine` accepts a chip code to flag the matching row. The function only forwards the rink ID and fixed list options to Vinksite. It omits the chip field from the response. Rows include season rank, public display name (or a placeholder), season laps and today's laps.
+GET /standings/2822?mine=YOUR_CODE reads a private summary. The optional chip is matched in memory. No rider names or raw chip codes are stored. Treat pseudonymous totals and upstream activity IDs as personal data. Each July starts a new object. Remove expired objects under haarlem/ according to your retention policy.
 
-This depends on Vinksite's unofficial MeesteRonden feed. Confirm reuse with the provider before a public rollout. Each warm instance caches successful lists for five minutes. The upstream limit is 900 rows and the reported total can exceed the returned set. Daily rankings only cover those rows. No history is persisted. Keep the allowed IDs in index.js in sync with the rink selector in standings.ts.
+1. Check permitted automated use, rate limits and data handling with MYLAPS before enabling collection. Use a dedicated private DigitalOcean Space in AMS3 and a key restricted to that bucket. Storage and GitHub Actions can incur charges.
+2. Set the GitHub Actions repository secret HAARLEM_STORAGE to a single line of JSON with string fields bucket, accessKeyId and secretAccessKey. Deploy the function via the Cadology function workflow after setting or changing the secret. No storage config means a 503 for standings only.
+3. Set the repository variable HAARLEM_SYNC to true and run Haarlem standings on main. The scheduled job runs at minutes 07, 22, 37 and 52 UTC each hour, subject to GitHub scheduling delays. Disable the variable to pause. The client shows the last successful update.
+4. Each run reads the newest and at most one older page per calendar year, then up to 120 session details sequentially. The July season is backfilled incrementally. This is a provisional snapshot. A moving source may skip entries, removed sessions persist until a rebuild, and changes with identical end times can go undetected. To rebuild, pause the job, back up and remove the current season object and restart. This resets pseudonyms. Daily totals use the local start date. No rank history is collected.

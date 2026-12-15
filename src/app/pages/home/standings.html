@@ -3,15 +3,7 @@
   <button class="link" (click)="reload.set(reload()+1)">↻ Vernieuwen</button>
 </div>
 <section>
-  <label
-    >IJsbaan<select #track [value]="rink()" (change)="rink.set(track.value)">
-      @for(item of rinks; track item[1]){
-      <option [value]="item[0]" [selected]="item[0]===rink()">
-        {{item[0]}}
-      </option>
-      }
-    </select></label
-  >
+  <h2>IJsbaan Haarlem · 400 m</h2>
   <div class="toggle rank-tabs">
     <button [attr.aria-pressed]="!daily()" (click)="daily.set(false)">
       Dit seizoen
@@ -21,24 +13,30 @@
     </button>
   </div>
   <small
-    >Bron ·
-    <a [href]="source()" target="_blank" rel="noopener noreferrer"
-      >Vinksite MeesteRonden ↗</a
-    >
-    @if(board()?.time){ · stand om {{board()?.time}}}
-  </small>
-  @if(failed()){
+    >Bron · MYLAPS Speedhive @if(board()){ · bijgewerkt op {{time()}} }</small
+  >
+  @if(waiting()){
+  <p role="status">
+    De eerste synchronisatie voor Haarlem is nog niet beschikbaar.
+  </p>
+  } @else if(failed()){
   <p role="alert">
-    Het klassement is nu niet beschikbaar. Probeer het later opnieuw of bekijk
-    de bron.
+    Het klassement is nu niet beschikbaar. Probeer het later opnieuw.
   </p>
   } @else if(!board()){
   <p role="status">Klassement ophalen…</p>
+  } @else if(board();as status){
+  <p>
+    {{status.processed}} trainingen verwerkt. @if(status.partial){<strong
+      >Voorlopige stand.</strong
+    >
+    Er ontbreken nog gegevens.}
+  </p>
   }
 </section>
-@if(board();as b){ @if(me();as rider){
+@if(board()){ @if(me();as rider){
 <section class="rank-card">
-  <div class="eyebrow">Jouw plek · {{rink()}}</div>
+  <div class="eyebrow">Jouw plek · Haarlem</div>
   <div class="row">
     <h2>#{{rider.rank}}</h2>
     <strong>{{rider.score}} rondes</strong>
@@ -53,13 +51,12 @@
 }
 <section class="rank-list">
   <h2>{{daily()?'Dagstand':'Seizoensstand'}} · {{rows().length}} rijders</h2>
-  @if(b.total>b.rows.length){<small
-    >De bron toont {{b.rows.length}} van {{b.total}} rijders. De stand kan
-    onvolledig zijn.</small
-  >} @if(daily()){<small
-    >Gerangschikt op de rondes van vandaag van de getoonde seizoensrijders.
-    Gelijke aantallen delen een plek.</small
-  >} @if(rows().length){
+  <small
+    >Elke transponder heeft een eigen schuilnaam. Gelijke aantallen delen een
+    plek. @if(daily()){De startdatum in Nederland bepaalt op welke dag een
+    training meetelt.}</small
+  >
+  @if(rows().length){
   <input
     type="search"
     aria-label="Zoek een rijder"
