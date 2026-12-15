@@ -56,6 +56,9 @@ import type { CappedLap } from './barchart.interface';
   ],
 })
 export class BarchartComponent implements OnChanges, OnInit {
+  ui = inject(UiService);
+  s = inject(StatisticsService);
+
   private destroyRef = inject(DestroyRef);
   @Input({ required: true }) laps: Lap[] = [];
   @Input({ required: true }) type: 'speed' | 'lapTime' = 'lapTime';
@@ -72,11 +75,6 @@ export class BarchartComponent implements OnChanges, OnInit {
   sortBy: 'sequential' | 'duration' = 'sequential';
   scheme = { domain: [theme.secondarycolor] } as Color;
   progressiveStreak = [] as CappedLap[];
-
-  constructor(
-    public ui: UiService,
-    public s: StatisticsService,
-  ) {}
 
   ngOnInit() {
     this.ui

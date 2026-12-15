@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { InstructionService } from '@services/index';
 
 @Component({
@@ -9,5 +9,5 @@ import { InstructionService } from '@services/index';
   styleUrl: './checkliststats.component.scss',
 })
 export class CheckliststatsComponent {
-  constructor(public i: InstructionService) {}
+  i = inject(InstructionService);
 }

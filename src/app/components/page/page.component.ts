@@ -1,9 +1,8 @@
-import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 
 @Component({
   selector: 'cad-page',
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './page.component.html',
   styleUrl: './page.component.scss',
 })

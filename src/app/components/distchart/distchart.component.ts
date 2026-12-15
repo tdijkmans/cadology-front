@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, type OnChanges } from '@angular/core';
+import { Component, Input, type OnChanges, inject } from '@angular/core';
 import { ChartcontainerComponent } from '@components/chart/chartcontainer/chartcontainer.component';
 import { ChartheaderComponent } from '@components/chart/chartheader/chartheader.component';
 import { Activity, StatisticsService } from '@services/index';
@@ -20,6 +20,8 @@ import { theme } from '../../../_variables';
   styleUrl: './distchart.component.scss',
 })
 export class DistchartComponent implements OnChanges {
+  private s = inject(StatisticsService);
+
   @Input({ required: true }) currentActivity = {} as Activity;
 
   totalDistance = 0;
@@ -28,8 +30,6 @@ export class DistchartComponent implements OnChanges {
   results = [{ name: '', series: [{ name: 0, value: 0 }] }];
   scheme = { domain: [theme.accentcolor] } as Color;
   curve = shape.curveMonotoneX;
-
-  constructor(private s: StatisticsService) {}
 
   ngOnChanges(): void {
     this.initializeData();

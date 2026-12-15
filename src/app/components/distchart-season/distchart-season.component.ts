@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, inject } from '@angular/core';
 import type { Activity } from '@services/dataservice/data.interface';
 import { StatisticsService } from '@services/index';
 import { type Color, LineChartModule } from '@swimlane/ngx-charts';
@@ -20,6 +20,8 @@ import { ChartheaderComponent } from '../chart/chartheader/chartheader.component
   styleUrl: './distchart-season.component.scss',
 })
 export class DistchartSeasonComponent implements OnChanges {
+  private s = inject(StatisticsService);
+
   @Input({ required: true }) currentActivity = {} as Activity;
   @Input({ required: true }) prevActivities: Activity[] = [];
   @Input({ required: true }) curActivities: Activity[] = [];
@@ -32,8 +34,6 @@ export class DistchartSeasonComponent implements OnChanges {
   results = [{ name: '', series: [{ name: 0, value: 0 }] }];
   scheme = { domain: [theme.secondarycolor, theme.subtlecolor] } as Color;
   curve = shape.curveBasis;
-
-  constructor(private s: StatisticsService) {}
 
   ngOnChanges(): void {
     this.initializeData();

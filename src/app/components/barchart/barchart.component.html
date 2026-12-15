@@ -3,16 +3,14 @@
     {{ selectedLap?.originalValue | number: "1.0-2" }}
     {{ type === "speed" ? "km/u" : "sec" }}
   </p>
-  <ng-icon
-    *ngIf="selectedLap?.seq === fastestLap?.seq"
-    name="letsTrophy"
-    size="24"
-  />
+  @if (selectedLap?.seq === fastestLap?.seq) {
+    <ng-icon name="letsTrophy" size="24" />
+  }
 
-  <ng-container *ngIf="selectedLap?.seq === progressiveStreak?.[0]?.seq">
+  @if (selectedLap?.seq === progressiveStreak?.[0]?.seq) {
     <p>{{ progressiveStreak.length }} progressieve ronden</p>
     <ng-icon name="letsLightningAlt" size="24" />
-  </ng-container>
+  }
 </cad-chartheader>
 
 <cad-chartcontainer>
@@ -43,8 +41,12 @@
     <ng-icon name="letsLightningAlt" size="24" />
   </button>
   <button class="btn btn-subtle" (click)="toggleSort()">
-    <ng-icon *ngIf="sortBy === 'duration'" name="letsSortUp" size="24" />
-    <ng-icon *ngIf="sortBy === 'sequential'" name="letsSortDown" size="24" />
+    @if (sortBy === "duration") {
+      <ng-icon name="letsSortUp" size="24" />
+    }
+    @if (sortBy === "sequential") {
+      <ng-icon name="letsSortDown" size="24" />
+    }
   </button>
   <button class="btn btn-subtle" (click)="selectNextBar()">
     <ng-icon name="letsArrowRight" size="24" />

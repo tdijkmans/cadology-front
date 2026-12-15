@@ -12,27 +12,29 @@
   >
     <cad-tabs [tabs]="tabs" [groupId]="'modal'">
       <div class="modal-row">
-        <ng-container *ngIf="sortStatus$ | async as status">
+        @if (sortStatus$ | async; as status) {
           <button
             class="btn btn-subtle"
             (click)="toggleSortDirection()"
             type="button"
           >
-            <ng-icon
-              *ngIf="status.sortDirection === 'asc'"
-              name="letsSortUp"
-              size="24"
-              [color]="theme.secondarycolor"
-            />
+            @if (status.sortDirection === "asc") {
+              <ng-icon
+                name="letsSortUp"
+                size="24"
+                [color]="theme.secondarycolor"
+              />
+            }
 
-            <ng-icon
-              *ngIf="status.sortDirection === 'desc'"
-              name="letsSortDown"
-              size="24"
-              [color]="theme.secondarycolor"
-            />
+            @if (status.sortDirection === "desc") {
+              <ng-icon
+                name="letsSortDown"
+                size="24"
+                [color]="theme.secondarycolor"
+              />
+            }
           </button>
-          <ng-container *ngFor="let option of sortOptions">
+          @for (option of sortOptions; track option) {
             <button
               class="btn btn-subtle modal-sort"
               (click)="sortBy(option.value)"
@@ -41,17 +43,17 @@
             >
               {{ option.label }}
             </button>
-          </ng-container>
-        </ng-container>
+          }
+        }
       </div>
-      <ng-container *ngIf="sortedActivities$ | async as activities">
+      @if (sortedActivities$ | async; as activities) {
         <cad-tab [tabId]="'current'" [groupId]="'modal'">
           <cad-activitieslist [activities]="activities.current" />
         </cad-tab>
         <cad-tab [tabId]="'previous'" [groupId]="'modal'">
           <cad-activitieslist [activities]="activities.previous" />
         </cad-tab>
-      </ng-container>
+      }
     </cad-tabs>
   </div>
 </div>

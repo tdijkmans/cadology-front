@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { PersistenceService } from '@services/persistence/persistence.service';
 import {
   BehaviorSubject,
+  EMPTY,
   Observable,
   catchError,
   distinctUntilChanged,
@@ -17,6 +18,9 @@ import type { Activity, Data, SeasonsResponse, Status } from './data.interface';
 
 @Injectable({ providedIn: 'root' })
 export class DataService {
+  private http = inject(HttpClient);
+  private p = inject(PersistenceService);
+
   private chipCode = new BehaviorSubject<string | null>(null);
 
   private data = new BehaviorSubject<Data>({
@@ -29,11 +33,6 @@ export class DataService {
   private status = new BehaviorSubject<Status>('loading');
 
   public chipCode$ = this.chipCode.asObservable();
-
-  constructor(
-    private http: HttpClient,
-    private p: PersistenceService,
-  ) {}
 
   public status$ = this.status.asObservable();
 
@@ -122,7 +121,7 @@ export class DataService {
 
     if (!chipCodeToUse) {
       this.status.next('error');
-      throw new Error('No chipCode provided');
+      return EMPTY;
     }
 
     return this.setChipCode(chipCodeToUse).pipe(

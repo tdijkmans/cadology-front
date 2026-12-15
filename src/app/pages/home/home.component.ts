@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import type { Tab } from '@components/index';
 import {
   ActivitystatsComponent,
@@ -38,6 +38,9 @@ import { DataService, UiService } from '@services/index';
   styleUrl: './home.component.scss',
 })
 export class HomeComponent {
+  d = inject(DataService);
+  ui = inject(UiService);
+
   tabs: Tab[] = [
     { id: 'lapTime', icon: 'letsClock' },
     { id: 'speed', icon: 'letsSpeed' },
@@ -50,9 +53,4 @@ export class HomeComponent {
     { id: 'distSeason', icon: 'letsRoadAlt' },
     { id: 'allChecks', icon: 'letsNotebook' },
   ] as const;
-
-  constructor(
-    public d: DataService,
-    public ui: UiService,
-  ) {}
 }

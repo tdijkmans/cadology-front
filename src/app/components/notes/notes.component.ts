@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, Input, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
@@ -11,7 +10,7 @@ import { Activity } from '@services/index';
 
 @Component({
   selector: 'cad-notes',
-  imports: [CommonModule, FormsModule, NgIconComponent],
+  imports: [FormsModule, NgIconComponent],
   templateUrl: './notes.component.html',
   styleUrl: './notes.component.scss',
   viewProviders: [provideIcons({ letsAddRing, letsPen, letsCloseSquare })],

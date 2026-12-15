@@ -1,23 +1,29 @@
 <div class="tab-container">
-  <ng-container *ngIf="ui.getActiveTabId$(groupId) | async as activeTabId">
-    <button
-      *ngFor="let tab of tabs; let i = index"
-      class="tab"
-      [class.active]="tabs[i].id === activeTabId"
-      (click)="setSelectedTab(tab.id)"
-    >
-      <ng-container *ngIf="tab.label"> {{ tab.label }} </ng-container>
-      <ng-icon *ngIf="tab.icon" [name]="tab.icon" size="1.2rem" />
+  @if (ui.getActiveTabId$(groupId) | async; as activeTabId) {
+    @for (tab of tabs; track tab; let i = $index) {
+      <button
+        class="tab"
+        [class.active]="tabs[i].id === activeTabId"
+        (click)="setSelectedTab(tab.id)"
+      >
+        @if (tab.label) {
+          {{ tab.label }}
+        }
+        @if (tab.icon) {
+          <ng-icon [name]="tab.icon" size="1.2rem" />
+        }
 
-      <ng-container *ngIf="tab.value">
-        <cad-circle-badge
-          *ngIf="tab.value > 0"
-          [count]="tab.value"
-          [active]="tabs[i].id === activeTabId"
-        />
-      </ng-container>
-    </button>
-  </ng-container>
+        @if (tab.value) {
+          @if (tab.value > 0) {
+            <cad-circle-badge
+              [count]="tab.value"
+              [active]="tabs[i].id === activeTabId"
+            />
+          }
+        }
+      </button>
+    }
+  }
 </div>
 <div class="tab-content">
   <ng-content></ng-content>

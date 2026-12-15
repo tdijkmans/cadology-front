@@ -13,20 +13,20 @@
       </button>
     </div>
 
-    <div *ngIf="notes.length === 0" class="notes-empty">
-      <ng-icon name="letsPen" size="1.2rem" />
-      <div>Geen notities</div>
-    </div>
+    @if (notes.length === 0) {
+      <div class="notes-empty">
+        <ng-icon name="letsPen" size="1.2rem" />
+        <div>Geen notities</div>
+      </div>
+    }
 
     <div class="notes-notes">
-      <button
-        *ngFor="let note of notes"
-        class="notes-note"
-        (click)="removeNote(note)"
-      >
-        {{ note }}
-        <ng-icon name="letsCloseSquare" size="16" color="--primay-color" />
-      </button>
+      @for (note of notes; track note) {
+        <button class="notes-note" (click)="removeNote(note)">
+          {{ note }}
+          <ng-icon name="letsCloseSquare" size="16" color="--primay-color" />
+        </button>
+      }
     </div>
   </div>
 </div>
