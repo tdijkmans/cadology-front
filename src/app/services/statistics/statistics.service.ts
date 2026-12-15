@@ -12,8 +12,6 @@ interface Bin {
   providedIn: 'root',
 })
 export class StatisticsService {
-  readonly TRACK_LENGTH = 0.38418 as const;
-
   public getBinnedData(
     data: number[],
     binStart = 24,
@@ -46,6 +44,7 @@ export class StatisticsService {
 
   public getCumulatingDistance(
     laps: Lap[],
+    trackLength: number,
   ): { time: number; cumulativeDistance: number }[] {
     let cumulativeDistance = 0;
 
@@ -56,7 +55,7 @@ export class StatisticsService {
     return quantifiedLaps
       .sort((a, b) => a.startTime - b.startTime)
       .map((lap) => {
-        cumulativeDistance += this.TRACK_LENGTH;
+        cumulativeDistance += this.distanceFromLapCount(1, trackLength);
         return {
           time: lap.startTime,
           cumulativeDistance: Math.round(cumulativeDistance * 100) / 100,
@@ -76,8 +75,10 @@ export class StatisticsService {
     return quantifiedSeason
       .sort((a, b) => a.time - b.time)
       .map((activity) => {
-        cumulativeDistance += this.TRACK_LENGTH * activity.lapCount;
-        cumulativeDistance = Math.round(cumulativeDistance * 100) / 100;
+        cumulativeDistance += this.distanceFromLapCount(
+          activity.lapCount,
+          activity.trackLength,
+        );
         cumulativeLapCount += activity.lapCount;
         cumulativeTrainingMinutes += activity.totalTrainingMinutes;
 
@@ -101,8 +102,10 @@ export class StatisticsService {
     return numberOfColons === 2 ? [time, 'minuten'] : [time, 'uur'];
   }
 
-  public distanceFromLapCount(lapCount: number) {
-    return this.TRACK_LENGTH * lapCount;
+  public distanceFromLapCount(lapCount: number, trackLength: number) {
+    return Number.isFinite(trackLength) && trackLength > 0
+      ? (trackLength * lapCount) / 1000
+      : 0;
   }
 
   public prepareLapData(
@@ -174,6 +177,7 @@ export class StatisticsService {
       },
     );
 
+    if (!longestStreak.laps.length) return [];
     // Prepend the first lap of the longest streak to the lapIds array for display
     const firstStreakLapId = longestStreak.laps[0].seq - 1;
     const firstStreakLap =

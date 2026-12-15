@@ -1,56 +1,431 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import type { Tab } from '@components/index';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import type { Activity } from '@services/dataservice/data.interface';
+import { checkList } from '@services/instruction/instructions';
+import { HistochartComponent } from '@components/histochart/histochart.component';
+import { DistchartComponent } from '@components/distchart/distchart.component';
+import { DistchartSeasonComponent } from '@components/distchart-season/distchart-season.component';
+import { TrainingStore } from './training-store';
+import { LapChart } from './lap-chart';
 import {
-  ActivitystatsComponent,
-  CardComponent,
-  ChecklistComponent,
-  CheckliststatsComponent,
-  CombochartComponent,
-  DistchartComponent,
-  DistchartSeasonComponent,
-  HistochartComponent,
-  NotesComponent,
-  PageComponent,
-  TabComponent,
-  TabsComponent,
-} from '@components/index';
-import { DataService, UiService } from '@services/index';
+  analyse,
+  Block,
+  clock,
+  day,
+  detect,
+  Effort,
+  efforts,
+  Label,
+  labels,
+  median,
+  metres,
+  num,
+  replaceRange,
+  seasonSummary,
+  seasonYear,
+  speed,
+  valid,
+  winners,
+} from './analysis';
 
 @Component({
   selector: 'cad-home',
   imports: [
-    CommonModule,
-    ActivitystatsComponent,
+    FormsModule,
+    LapChart,
     HistochartComponent,
     DistchartComponent,
     DistchartSeasonComponent,
-    PageComponent,
-    NotesComponent,
-    TabsComponent,
-    TabComponent,
-    CardComponent,
-    ChecklistComponent,
-    CheckliststatsComponent,
-    CombochartComponent,
   ],
   templateUrl: './home.component.html',
-  styleUrl: './home.component.scss',
 })
 export class HomeComponent {
-  d = inject(DataService);
-  ui = inject(UiService);
-
-  tabs: Tab[] = [
-    { id: 'lapTime', icon: 'letsClock' },
-    { id: 'speed', icon: 'letsSpeed' },
-    { id: 'distance', icon: 'letsRoadAlt' },
-    { id: 'myNotes', icon: 'letsNotebook' },
-  ] as const;
-
-  tabsTwo: Tab[] = [
-    { id: 'season', icon: 'letsStat' },
-    { id: 'distSeason', icon: 'letsRoadAlt' },
-    { id: 'allChecks', icon: 'letsNotebook' },
-  ] as const;
+  s = inject(TrainingStore);
+  a = this.s.activity;
+  nav = [
+    { name: 'Vandaag', path: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
+    {
+      name: 'Trainingen',
+      path: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',
+    },
+    { name: 'Prestaties', path: 'M4 20v-6h4v6zm6 0V4h4v16zm6 0V9h4v11z' },
+    { name: 'Techniek', path: 'M3 13h4l3-9 4 16 3-9h4' },
+    {
+      name: 'Profiel',
+      path: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
+    },
+  ];
+  page = signal(0);
+  order = signal('Meest recent');
+  saved = signal('');
+  valid = valid;
+  chip = '';
+  name = '';
+  removing = '';
+  filter = signal('');
+  season = signal('Beide');
+  rink = signal('');
+  day = day;
+  num = num;
+  metres = metres;
+  clock = clock;
+  speed = speed;
+  labels = labels;
+  checks = checkList;
+  month = signal((new Date().getMonth() + 6) % 12);
+  year = seasonYear();
+  months = 'jul aug sep okt nov dec jan feb mrt apr mei jun'.split(' ');
+  cursor = signal(0);
+  range = signal<[number, number]>([0, 0]);
+  label: Label = 'Duurblok';
+  first = 1;
+  last = 1;
+  detail = signal(false);
+  date(a: Activity) {
+    return new Date(a.startTime).toLocaleDateString('nl-NL', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Europe/Amsterdam',
+    });
+  }
+  km(a: Activity) {
+    return valid(a.trackLength) ? num(metres(a) / 1000, 2) : '–';
+  }
+  filtered = computed(() =>
+    this.s
+      .rows()
+      .filter(
+        (a) =>
+          (this.season() === 'Beide' ||
+            a.season ===
+              (this.season() === 'Huidig'
+                ? 'currentSeasonActivities'
+                : 'previousSeasonActivities')) &&
+          (a.location + ' ' + day(a) + ' ' + this.date(a))
+            .toLowerCase()
+            .includes(this.filter().trim().toLowerCase()),
+      )
+      .sort((a, b) => {
+        switch (this.order()) {
+          case 'Afstand':
+            return metres(b) - metres(a);
+          case 'Topsnelheid':
+            return b.bestLap.speed - a.bestLap.speed;
+          case 'Aantal rondes':
+            return b.lapCount - a.lapCount;
+          default:
+            return +new Date(b.startTime) - +new Date(a.startTime);
+        }
+      }),
+  );
+  stats = computed(() => analyse(this.a()?.laps ?? []));
+  blocks = computed(() => {
+    const laps = this.a()?.laps ?? [];
+    const saved = this.s.journal().blocks;
+    return saved?.at(-1)?.end === laps.length - 1 ? saved : detect(laps);
+  });
+  blockRows = computed(() =>
+    this.blocks().map((b) => ({
+      ...b,
+      stats: analyse(this.a().laps.slice(b.start, b.end + 1)),
+    })),
+  );
+  rangeStats = computed(() =>
+    analyse(this.a()?.laps.slice(this.range()[0], this.range()[1] + 1) ?? []),
+  );
+  records = computed(
+    () => new Map(this.s.rows().map((a) => [a.activityId, efforts(a)])),
+  );
+  session = computed(() => this.records().get(this.a()?.activityId) ?? []);
+  rinks = computed(() => [...new Set(this.s.rows().map((a) => a.location))]);
+  comparison = computed(() => {
+    const filter = (rows: Activity[]) =>
+      rows.filter((a) => !this.rink() || this.rink() === a.location);
+    const current = filter(this.s.current().rows),
+      previous = filter(this.s.previous().rows);
+    const summaries = [seasonSummary(current), seasonSummary(previous)];
+    const best = (rows: Activity[]) =>
+      winners(rows.flatMap((a) => this.records().get(a.activityId) ?? []));
+    const now = best(current),
+      before = best(previous);
+    return {
+      current,
+      previous,
+      summaries,
+      max: Math.max(1, ...summaries.flatMap((s) => s.months)),
+      table: best([...current, ...previous]).map((e) => {
+        const same = (other: Effort) =>
+          e.timed === other.timed && e.target === other.target;
+        return { e, now: now.find(same), before: before.find(same) };
+      }),
+    };
+  });
+  insights = computed(() => {
+    const a = this.a();
+    if (!a) return [];
+    const stats = this.stats(),
+      lines: string[] = [];
+    if (stats.fastest >= 0) {
+      const best = a.laps[stats.fastest];
+      lines.push(
+        'Je snelste ronde was nummer ' +
+          best.lapNr +
+          ' in ' +
+          clock(best.duration) +
+          ' s. Dat is ' +
+          num(median(a.laps.map((l) => l.duration)) - best.duration, 2) +
+          ' s onder je mediaan.',
+      );
+    }
+    const run = this.session().find((e) => e.target === 5000);
+    if (run)
+      lines.push(
+        'Je snelste 5 km liep van ronde ' +
+          a.laps[run.start].lapNr +
+          ' tot en met ' +
+          a.laps[run.end].lapNr +
+          ' in ' +
+          this.result(run) +
+          '.',
+      );
+    if (stats.longest >= 3)
+      lines.push(
+        'Je versnelde ' +
+          (stats.longest - 1) +
+          ' keer achter elkaar tussen ronde ' +
+          a.laps[stats.runEnd - stats.longest + 1].lapNr +
+          ' en ' +
+          a.laps[stats.runEnd].lapNr +
+          '.',
+      );
+    const steady = this.blockRows()
+      .filter(
+        (b) =>
+          b.label === 'Duurblok' && b.stats.complete && b.end - b.start >= 4,
+      )
+      .sort((x, y) => x.stats.deviation - y.stats.deviation)[0];
+    if (steady)
+      lines.push(
+        'Je meest constante duurblok van minstens vijf rondes was ' +
+          (steady.start + 1) +
+          '–' +
+          (steady.end + 1) +
+          '. Gemiddeld ' +
+          num(steady.stats.mean, 2) +
+          ' s, standaardafwijking ' +
+          num(steady.stats.deviation, 2) +
+          ' s.',
+      );
+    const longest = this.blockRows()
+      .filter(
+        (b) =>
+          b.label === 'Duurblok' && b.stats.complete && b.end - b.start >= 7,
+      )
+      .sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+    if (longest) {
+      const count = Math.floor((longest.end - longest.start + 1) / 2);
+      const start = analyse(
+        a.laps.slice(longest.start, longest.start + count),
+      ).mean;
+      const finish = analyse(
+        a.laps.slice(longest.end - count + 1, longest.end + 1),
+      ).mean;
+      const delta = finish - start;
+      lines.push(
+        'Tempoverloop in je langste duurblok (' +
+          (longest.start + 1) +
+          '–' +
+          (longest.end + 1) +
+          '): de laatste ' +
+          count +
+          ' rondes waren ' +
+          (Math.abs(delta) < 0.005
+            ? 'even snel als'
+            : 'gemiddeld ' +
+              num(Math.abs(delta), 2) +
+              ' s per ronde ' +
+              (delta < 0 ? 'sneller' : 'langzamer') +
+              ' dan') +
+          ' de eerste ' +
+          count +
+          '.',
+      );
+    }
+    const peers = this.s
+      .rows()
+      .filter(
+        (p) =>
+          p.location === a.location &&
+          p.trackLength === a.trackLength &&
+          day(p) < day(a) &&
+          valid(p.medianTime),
+      )
+      .slice(0, 5);
+    if (peers.length && valid(a.medianTime)) {
+      const delta = a.medianTime - median(peers.map((p) => p.medianTime));
+      if (Math.abs(delta) < 0.005)
+        lines.push(
+          'Je mediane rondetijd evenaarde je referentie op deze baan.',
+        );
+      else
+        lines.push(
+          'Je mediane rondetijd was ' +
+            num(Math.abs(delta), 2) +
+            ' s ' +
+            (delta > 0 ? 'langzamer' : 'sneller') +
+            ' dan de referentie op deze baan (mediaan van ' +
+            peers.length +
+            ' eerdere trainingen).',
+        );
+    }
+    return lines;
+  });
+  logs = computed(() =>
+    this.s.rows().map((a) => this.s.readEntry(a.activityId).ratings),
+  );
+  ratings = computed(() =>
+    this.checks.map((c) => {
+      const scores = this.logs()
+        .map((scores) => scores[c.checkId])
+        .filter(valid);
+      return {
+        ...c,
+        count: scores.length,
+        mean: scores.length
+          ? num(scores.reduce((x, y) => x + y, 0) / scores.length)
+          : '–',
+      };
+    }),
+  );
+  rate(id: number, n: number) {
+    const ratings = this.s.journal().ratings;
+    this.s.update({ ratings: { ...ratings, [id]: ratings[id] === n ? 0 : n } });
+  }
+  title(e: Effort) {
+    return e.timed
+      ? e.target / 60 + ' min'
+      : e.target < 1000
+        ? e.target + ' m'
+        : num(e.target / 1000, e.target % 1000 ? 1 : 0) + ' km';
+  }
+  result(e?: Effort) {
+    return e
+      ? (e.estimated ? '≈ ' : '') +
+          (e.timed ? num(e.value / 1000, 3) + ' km' : clock(e.value))
+      : '–';
+  }
+  go(n: number) {
+    this.page.set(n);
+    this.removing = '';
+    if (n === 0) {
+      this.s.selected.set(null);
+      this.reset();
+    }
+    window.scrollTo(0, 0);
+  }
+  reset() {
+    this.saved.set('');
+    this.range.set([0, 0]);
+    this.cursor.set(0);
+    this.first = this.last = 1;
+    this.detail.set(false);
+    this.label = 'Duurblok';
+  }
+  open(a: Activity, e?: Effort) {
+    this.s.selected.set(a.activityId);
+    this.page.set(0);
+    this.reset();
+    if (e) this.focusRange(e);
+    else window.scrollTo(0, 0);
+  }
+  focusRange(b: Pick<Block, 'start' | 'end'>, label?: Label) {
+    this.saved.set('');
+    this.first = b.start + 1;
+    this.last = b.end + 1;
+    this.range.set([b.start, b.end]);
+    this.cursor.set(b.start);
+    if (label) this.label = label;
+    setTimeout(() =>
+      document.getElementById('rondes')?.scrollIntoView({ block: 'start' }),
+    );
+  }
+  mark(start: boolean) {
+    const pos = this.cursor();
+    if (start) {
+      this.first = pos + 1;
+      this.last = Math.max(this.first, this.last || 1);
+    } else {
+      this.last = pos + 1;
+      this.first = Math.min(this.last, this.first || 1);
+    }
+    this.edit();
+    this.cursor.set(pos);
+  }
+  edit() {
+    this.saved.set('');
+    if (this.validRange()) {
+      this.range.set([this.first - 1, this.last - 1]);
+      this.cursor.set(this.first - 1);
+    }
+  }
+  validRange() {
+    return (
+      Number.isInteger(this.first) &&
+      Number.isInteger(this.last) &&
+      this.first >= 1 &&
+      this.last >= this.first &&
+      this.last <= this.a().laps.length
+    );
+  }
+  saveBlock() {
+    if (!this.validRange()) return;
+    this.s.update({
+      blocks: replaceRange(
+        this.blocks(),
+        this.first - 1,
+        this.last - 1,
+        this.label,
+      ),
+    });
+    this.saved.set(
+      this.s.storageError()
+        ? ''
+        : this.label +
+            ' bewaard voor ronde ' +
+            this.first +
+            '–' +
+            this.last +
+            '.',
+    );
+  }
+  switch(code: string) {
+    this.s.switchTo(code);
+    this.clearFilters();
+    this.go(code ? 0 : 4);
+  }
+  clearFilters() {
+    this.filter.set('');
+    this.season.set('Beide');
+    this.rink.set('');
+  }
+  add() {
+    if (this.s.add(this.chip, this.name)) {
+      this.chip = this.name = '';
+      this.clearFilters();
+      this.go(0);
+    }
+  }
+  remove(code: string) {
+    this.s.remove(code);
+    this.clearFilters();
+    this.removing = '';
+    this.reset();
+  }
+  refresh() {
+    this.s.selected.set(null);
+    this.s.load(true);
+    this.reset();
+  }
 }

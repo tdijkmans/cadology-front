@@ -34,7 +34,7 @@
                 "output": "/"
               }
             ],
-            "styles": ["src/styles.scss"],
+            "styles": ["src/styles.scss", "src/dashboard.scss"],
             "scripts": []
           },
           "configurations": {
