@@ -16,3 +16,9 @@ The public base URL is the Angular production `apiUrl`. GET / returns service me
 4. Check the Cadology function workflow and test the dashboard with a known chip. The workflow checks the public service response only. Use Actions → Cadology function → Run workflow on main to retry. Revert a bad change on main to redeploy the previous version. For the first release, keep the editor backup for rollback.
 
 Treat this directory as the source of truth after rollout. Changes made only in the DigitalOcean editor will be overwritten.
+
+## Rink standings
+
+GET /standings/3930 returns the public Leiden season list. The optional query parameter `mine` accepts a chip code to flag the matching row. The function only forwards the rink ID and fixed list options to Vinksite. It omits the chip field from the response. Rows include season rank, public display name (or a placeholder), season laps and today's laps.
+
+This depends on Vinksite's unofficial MeesteRonden feed. Confirm reuse with the provider before a public rollout. Each warm instance caches successful lists for five minutes. The upstream limit is 900 rows and the reported total can exceed the returned set. Daily rankings only cover those rows. No history is persisted. Keep the allowed IDs in index.js in sync with the rink selector in standings.ts.

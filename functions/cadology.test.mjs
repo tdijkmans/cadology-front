@@ -33,7 +33,7 @@ test('health check leaves CORS to DigitalOcean', async () => {
   const result = await get('/');
   assert.equal(result.statusCode, 200);
   assert.equal(result.body.service, 'Cadology');
-  assert.deepEqual(result.body.routes, ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode']);
+  assert.deepEqual(result.body.routes, ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode', '/standings/:rinkId']);
   assert.ok(!Object.keys(result.headers).some(key => /^access-control-/i.test(key)));
 });
 
@@ -77,4 +77,29 @@ test('large responses can be requested without laps', async t => {
   const result = await get('/current/ABC', { summary: '1' });
   assert.equal(result.body.data[0].lapCount, 26000);
   assert.deepEqual(result.body.data[0].laps, []);
+});
+
+test('standings share a rink cache and keep personal chip matches separate', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, 'https://www.vinksite.com/LapsSubs/MRlaps.php?tid=3930&num=900&tfl=1&acc=0');
+    return new Response('<b>Total=3;80<br>1;XX-12345;50;Piet;3<br>2;YY-22222;27;;<br>tttfff10:41');
+  });
+  const a = await get('/standings/3930', { mine: 'xx-12345' });
+  const b = await get('/standings/3930', { mine: 'YY-22222' });
+  assert.equal(a.statusCode, 200);
+  assert.equal(a.body.total, 3);
+  assert.equal(a.body.time, '10:41');
+  assert.deepEqual(a.body.rows.map(r => r.mine), [true, false]);
+  assert.deepEqual(b.body.rows.map(r => r.mine), [false, true]);
+  assert.equal(b.body.rows[1].today, 0);
+  assert.doesNotMatch(JSON.stringify(a.body), /XX-12345|YY-22222/);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('rejects unknown rinks and does not cache broken responses', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('stop'));
+  assert.equal((await get('/standings/999999')).statusCode, 404);
+  assert.equal((await get('/standings/456', { mine: '!' })).statusCode, 400);
+  for (let i = 0; i < 2; i++) assert.equal((await get('/standings/456')).statusCode, 502);
+  assert.equal(request.mock.callCount(), 2);
 });

@@ -1,0 +1,98 @@
+<div class="row heading">
+  <h1>Klassement</h1>
+  <button class="link" (click)="reload.set(reload()+1)">↻ Vernieuwen</button>
+</div>
+<section>
+  <label
+    >IJsbaan<select #track [value]="rink()" (change)="rink.set(track.value)">
+      @for(item of rinks; track item[1]){
+      <option [value]="item[0]" [selected]="item[0]===rink()">
+        {{item[0]}}
+      </option>
+      }
+    </select></label
+  >
+  <div class="toggle rank-tabs">
+    <button [attr.aria-pressed]="!daily()" (click)="daily.set(false)">
+      Dit seizoen
+    </button>
+    <button [attr.aria-pressed]="daily()" (click)="daily.set(true)">
+      Vandaag
+    </button>
+  </div>
+  <small
+    >Bron ·
+    <a [href]="source()" target="_blank" rel="noopener noreferrer"
+      >Vinksite MeesteRonden ↗</a
+    >
+    @if(board()?.time){ · stand om {{board()?.time}}}
+  </small>
+  @if(failed()){
+  <p role="alert">
+    Het klassement is nu niet beschikbaar. Probeer het later opnieuw of bekijk
+    de bron.
+  </p>
+  } @else if(!board()){
+  <p role="status">Klassement ophalen…</p>
+  }
+</section>
+@if(board();as b){ @if(me();as rider){
+<section class="rank-card">
+  <div class="eyebrow">Jouw plek · {{rink()}}</div>
+  <div class="row">
+    <h2>#{{rider.rank}}</h2>
+    <strong>{{rider.score}} rondes</strong>
+  </div>
+  @for(goal of targets();track goal){
+  <p>{{goal}}</p>
+  }
+  <button (click)="jump()">Naar mijn positie ↓</button>
+</section>
+} @else {
+<section>Je transponder staat niet in deze lijst.</section>
+}
+<section class="rank-list">
+  <h2>{{daily()?'Dagstand':'Seizoensstand'}} · {{rows().length}} rijders</h2>
+  @if(b.total>b.rows.length){<small
+    >De bron toont {{b.rows.length}} van {{b.total}} rijders. De stand kan
+    onvolledig zijn.</small
+  >} @if(daily()){<small
+    >Gerangschikt op de rondes van vandaag van de getoonde seizoensrijders.
+    Gelijke aantallen delen een plek.</small
+  >} @if(rows().length){
+  <input
+    type="search"
+    aria-label="Zoek een rijder"
+    placeholder="Zoek een rijder"
+    #query
+    [value]="search()"
+    (input)="search.set(query.value)"
+  />
+  <table>
+    <thead>
+      <tr>
+        <th>Plek</th>
+        <th>Rijder</th>
+        <th>Rondes</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for(r of visible();track $index){
+      <tr [class.chosen]="r.mine" [attr.id]="r.mine?'my-rank':null">
+        <td>{{r.rank}}</td>
+        <td>{{r.name}} @if(r.mine){<strong> · Jij</strong>}</td>
+        <td>
+          {{r.score}} @if(!daily()&&r.today){<small>+{{r.today}} vandaag</small
+          >}
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  @if(!visible().length){
+  <p>Geen rijders gevonden.</p>
+  } } @else {
+  <p>Nog geen rondes gemeld.</p>
+  }
+</section>
+}

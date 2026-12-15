@@ -1,3 +1,4 @@
+import { Standings } from './standings';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Activity } from '@services/dataservice/data.interface';
@@ -32,6 +33,7 @@ import {
   selector: 'cad-home',
   imports: [
     FormsModule,
+    Standings,
     LapChart,
     HistochartComponent,
     DistchartComponent,
@@ -50,6 +52,10 @@ export class HomeComponent {
     },
     { name: 'Prestaties', path: 'M4 20v-6h4v6zm6 0V4h4v16zm6 0V9h4v11z' },
     { name: 'Techniek', path: 'M3 13h4l3-9 4 16 3-9h4' },
+    {
+      name: 'Klassement',
+      path: 'M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v6m-5 1h10',
+    },
     {
       name: 'Profiel',
       path: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
@@ -403,7 +409,7 @@ export class HomeComponent {
   switch(code: string) {
     this.s.switchTo(code);
     this.clearFilters();
-    this.go(code ? 0 : 4);
+    this.go(code ? 0 : 5);
   }
   clearFilters() {
     this.filter.set('');

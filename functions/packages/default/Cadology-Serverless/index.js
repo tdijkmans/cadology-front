@@ -153,11 +153,64 @@ async function activities(action, chipCode, summary, signal) {
   return { data, meta: { total: data.length, chipCode, fastestLap, mostLaps }, type };
 }
 
+// Public MeesteRonden feed. Never send a user's chip to the source.
+const rinks = new Set(['3930','3279','2838','3111','12','2409','456','2381','2497','1052','2392','2427','1061','2052','2040','2033','2822','3689','304668569']);
+const boards = new Map();
+
+function parseBoard(text) {
+  const [table, time] = text.trim().split('tttfff');
+  const [header, ...lines] = table.split(/<br\s*\/?>/i);
+  const total = header.match(/Total=(\d+);/i);
+  if (!total) fail(502, 'Unrecognized ranking feed');
+  const rows = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const fields = line.split(';');
+    const [rank, chip, laps, name, today] = fields;
+    if (fields.length !== 5 || !/^[1-9]\d*$/.test(rank) ||
+        !/^[A-Z0-9_-]{1,64}$/i.test(chip) || !/^\d+$/.test(laps) ||
+        !/^\d*$/.test(today) || +rank <= (rows.at(-1)?.rank ?? 0) ||
+        +laps > (rows.at(-1)?.laps ?? Infinity)) fail(502, 'Invalid ranking row');
+    const label = name.replace(/<[^>]*>/g, '').trim().slice(0, 60);
+    rows.push({ rank: +rank, chip: chip.toUpperCase(), laps: +laps, today: +today,
+      name: label && !label.toUpperCase().includes(chip.toUpperCase()) ? label : 'Rijder ' + rank });
+  }
+  if (!rows.length && +total[1]) fail(502, 'Ranking unavailable');
+  return { rows, total: +total[1], time: /^\d\d?:\d\d$/.test(time) ? time : '' };
+}
+
+async function standings(id, mine) {
+  if (!rinks.has(id)) return reply(404, { message: 'Unknown rink' });
+  if (typeof mine !== 'string' || !/^[A-Z0-9_-]{0,64}$/i.test(mine))
+    return reply(400, { message: 'Invalid chip' });
+  try {
+    let entry = boards.get(id);
+    if (!entry || entry.until <= Date.now()) {
+      const url = 'https://www.vinksite.com/LapsSubs/MRlaps.php?tid=' + id + '&num=900&tfl=1&acc=0';
+      const pending = fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
+        .then(async response => {
+          if (!response.ok) fail(502, 'Ranking unavailable');
+          return parseBoard(await response.text());
+        });
+      entry = { pending, until: Date.now() + 300000 };
+      boards.set(id, entry);
+    }
+    const { rows, total, time } = await entry.pending;
+    return reply(200, { total, time, rows: rows.map(({ chip, ...row }) =>
+      ({ ...row, mine: chip === mine.toUpperCase() })) });
+  } catch {
+    boards.delete(id);
+    return reply(502, { message: 'Ranking unavailable' });
+  }
+}
+
 export async function main(event = {}, context = {}) {
   const method = String(event.http?.method ?? 'GET').toUpperCase();
   if (method === 'OPTIONS') return reply(204, '');
   if (method !== 'GET') return reply(405, { message: 'Use GET' });
   const path = event.http?.path || '';
+  const board = path.match(/^\/?standings\/(\d+)\/?$/);
+  if (board) return standings(board[1], event.mine ?? '');
   const route = path.match(/^\/?(skater|current|previous)\/([^/]+)\/?$/);
   let action = event.action;
   let code = event.chipCode;
@@ -168,7 +221,7 @@ export async function main(event = {}, context = {}) {
   } else if (path && path !== '/') {
     return reply(404, { message: 'Unknown route' });
   } else if (!action && !code) {
-    return reply(200, { service: 'Cadology', routes: ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode'] });
+    return reply(200, { service: 'Cadology', routes: ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode', '/standings/:rinkId'] });
   }
   if (!['skater', 'current', 'previous'].includes(action) ||
       typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(code)) {
