@@ -160,8 +160,9 @@ export async function leaderboard(
  FROM totals WHERE score IS NOT NULL
  ), self AS (SELECT rank FROM ranked WHERE skater_hash=$6)
  SELECT rank,pos,participants,score,laps,metres::float8,
- 'Rijder '||upper(left(skater_hash,8)) name,skater_hash=$6 mine,array_position($5::text[],skater_hash) member
- FROM ranked WHERE pos BETWEEN $7::int+1 AND $7::int+50 OR pos IN (1,10,25,100)
+ b.board_name AS name,skater_hash=$6 mine,array_position($5::text[],skater_hash) member
+ FROM ranked LEFT JOIN (SELECT skater_hash,board_name FROM cadology.board_names WHERE rink_id=$1) b USING(skater_hash)
+ WHERE pos BETWEEN $7::int+1 AND $7::int+50 OR pos IN (1,10,25,100)
  OR skater_hash=$6 OR pos=(SELECT rank-1 FROM self) ORDER BY pos`,
     [...args, offset],
   );

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
-import { run, recalculate } from './jobs/sync.ts';
+import { run, recalculate, boardName } from './jobs/sync.ts';
 import { UpstreamError } from './speedhive.ts';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { identify, type Query } from './db.ts';
@@ -59,10 +59,16 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     new URL('../database/migrations/001_cadology.sql', import.meta.url),
     'utf8',
   );
+  const names = readFileSync(
+    new URL('../database/migrations/002_board_names.sql', import.meta.url),
+    'utf8',
+  );
   await pg.exec(
     'CREATE ROLE cadology_reader;CREATE ROLE cadology_sync;BEGIN;' +
       bootstrap +
       sql +
+      names +
+      names +
       'COMMIT;',
   );
   await t.test(
@@ -98,6 +104,73 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     assert.equal((await db('select * from cadology.published')).length, 5);
     assert.equal(await recalculate(db), 0);
   });
+  await t.test(
+    'board labels refresh on discovery without refetching laps',
+    async () => {
+      assert.equal(boardName('AA-12345', 'AA-12345'), null);
+      assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), null);
+      assert.equal(boardName('  ', 'AA-12345'), null);
+      assert.equal(boardName('BB-54321', 'AA-12345'), null);
+      await db('BEGIN');
+      try {
+        const refresh = async (label: string | null) => {
+          await db('SET ROLE cadology_sync');
+          const result = await run({
+            ...options,
+            get: async (path: string) => {
+              assert.ok(path.startsWith('/locations/'));
+              return list(
+                items.map((x) => ({
+                  ...x,
+                  name: 'Activity title',
+                  chipLabel:
+                    x.id === 4
+                      ? label
+                      : x.id === 5
+                        ? '❄️Komeet🚀'
+                        : x.id === 3
+                          ? x.chipCode
+                          : 'Older label',
+                })),
+              );
+            },
+          });
+          assert.equal(result.requests, 1);
+          await db('SET ROLE cadology_reader');
+          const board = (await leaderboard(
+            db,
+            { mine: 'A', date: '2026-12-17' },
+            'board',
+            now,
+          )) as any;
+          await db('RESET ROLE');
+          return board;
+        };
+        const first = await refresh('  ❄️Komeet🚀  ');
+        assert.equal(first.me.name, '❄️Komeet🚀');
+        assert.equal(
+          first.rows.filter((r: any) => r.name === '❄️Komeet🚀').length,
+          2,
+        );
+        assert.equal(first.rows.filter((r: any) => r.name === null).length, 1);
+        assert.equal((await refresh('Schaatser')).me.name, 'Schaatser');
+        assert.equal((await refresh(null)).me.name, null);
+        await db(
+          "update cadology.activity set status='hidden' where speedhive_id=4",
+        );
+        assert.equal(
+          (
+            await db(
+              "select * from cadology.board_names where board_name='Older label'",
+            )
+          ).length,
+          0,
+        );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
   // query tests
   await t.test(
     'week, group ranks, ties, DST boundaries, target and daily progression',
