@@ -1,10 +1,11 @@
 import { score, gap, riderName } from './standings';
 describe('Klassement', () => {
   it('prefers the MYLAPS label and never displays old aliases', () => {
-    expect(riderName('❄️Komeet🚀', 'Lokaal')).toBe('❄️Komeet🚀');
-    expect(riderName(null, 'Lokaal')).toBe('Lokaal');
-    expect(riderName('Rijder 1234ABCD')).toBe('Geen bordnaam');
-    expect(riderName(null)).toBe('Geen bordnaam');
+    expect(riderName('❄️Komeet🚀', 'AA-12345')).toBe('❄️Komeet🚀');
+    expect(riderName(null, 'AA-12345')).toBe('AA-12345');
+    expect(riderName('Rijder 1234ABCD')).toBe('—');
+    expect(riderName('AA-12345')).toBe('AA-12345');
+    expect(riderName(null)).toBe('—');
   });
   it('formats measured units', () => {
     expect(score('distance', 15200)).toBe('15,20 km');

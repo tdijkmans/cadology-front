@@ -61,7 +61,7 @@ GET /standings?rinkId=2822&period=week&metric=laps or POST /standings with JSON 
 
 ## Board names
 
-Migration 002 adds the MYLAPS chipLabel to the activity import. Discovery refreshes names even for processed activities. Existing records gain names when their page is next seen by scheduled discovery, reconciliation or backfill. No per-rider calls are made. Standings use the latest observed activity by start time per rink and transponder across all periods. A missing label, a code fallback or a latest activity without complete status yields a null name. Labels are public in standings, can identify people and are not unique or verified. Exclusion removes the labels with the activities. Review the privacy notice and reuse permissions before publication.
+Migration 002 adds the MYLAPS chipLabel to the activity import. Discovery refreshes names even for processed activities. Existing records gain names when their page is next seen by scheduled discovery, reconciliation or backfill. No per-rider calls are made. Standings use the latest observed activity by start time per rink and transponder across all periods. The public name is the MYLAPS label or the full transponder code if no usable label is set. Only the chosen display value is stored in board_name. A code can be used to retrieve training history. A latest activity without complete status yields a null name. Previously missing names fill in on rediscovery. Names can identify people and are not unique or verified. Exclusion removes the labels with the activities. Review the privacy notice and reuse permissions before publication.
 
 ## Database-managed pseudonyms
 

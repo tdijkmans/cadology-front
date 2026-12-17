@@ -166,14 +166,16 @@
   <section class="rank-list">
     <h2>{{ b.participants }} deelnemers</h2>
     <small
-      >Bordnamen komen van MYLAPS. Elke transponder telt apart. Gelijke prestaties delen een plek.</small
+      >We tonen de MYLAPS-bordnaam of, als die ontbreekt, de volledige
+      transpondercode. Elke transponder telt apart. Gelijke prestaties delen
+      een plek.</small
     >
     @if (b.rows.length) {
       <table>
         <thead>
           <tr>
             <th>Plek</th>
-            <th>Bordnaam</th>
+            <th>Rijder</th>
             <th>Prestatie</th>
           </tr>
         </thead>
