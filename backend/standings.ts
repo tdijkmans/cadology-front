@@ -1,4 +1,4 @@
-import { connect, identify, type Query } from './db.ts';
+import { connect, transponderIds, type Query } from './db.ts';
 const metrics = {
   laps: 'sum(lap_count)',
   distance: 'sum(distance_m)',
@@ -79,11 +79,11 @@ export async function leaderboard(
   validate(input.mine == null || code(input.mine));
   const group = input.members ?? [];
   validate(Array.isArray(group) && group.length <= 50 && group.every(code));
-  const hashes = await identify(
+  const ids = await transponderIds(
     db,
     input.mine ? [...group, input.mine] : group,
   );
-  const mine = input.mine ? hashes.pop() : '';
+  const mine = input.mine ? ids.pop()! : '0';
   const [location] = await db(
     'SELECT name,timezone FROM cadology.rink WHERE id=$1 AND enabled',
     [rink],
@@ -123,12 +123,12 @@ export async function leaderboard(
   const expr = metrics[metric as keyof typeof metrics];
   const order = metric === 'fastest' ? 'ASC' : 'DESC';
   const base = `WITH filtered AS (
- SELECT skater_hash,lap_count,distance_m,track_length_m,fastest_ms,(started_at AT TIME ZONE $4)::date AS day
- FROM cadology.published WHERE ${where} AND (cardinality($5::text[])=0 OR skater_hash=ANY($5::text[]))
+ SELECT transponder_id,lap_count,distance_m,track_length_m,fastest_ms,(started_at AT TIME ZONE $4)::date AS day
+ FROM cadology.published WHERE ${where} AND (cardinality($5::bigint[])=0 OR transponder_id=ANY($5::bigint[]))
  )`;
-  const args = [...params, hashes, mine];
+  const args = [...params, ids, mine];
   if (mode === 'progress') {
-    validate(!!mine);
+    validate(!!input.mine);
     const op =
       metric === 'fastest'
         ? 'min'
@@ -137,15 +137,15 @@ export async function leaderboard(
           : 'sum';
     const points = await db(
       `${base}, daily AS (
- SELECT day,skater_hash,${expr} score FROM filtered GROUP BY day,skater_hash
+ SELECT day,transponder_id,${expr} score FROM filtered GROUP BY day,transponder_id
  ), series AS (
- SELECT $2::date+i AS day,skater_hash FROM generate_series(0,$3::date-$2::date) i CROSS JOIN (SELECT DISTINCT skater_hash FROM daily) r
+ SELECT $2::date+i AS day,transponder_id FROM generate_series(0,$3::date-$2::date) i CROSS JOIN (SELECT DISTINCT transponder_id FROM daily) r
  ), running AS (
- SELECT day,skater_hash,${op}(score) over(partition by skater_hash order by day) total
- FROM series LEFT JOIN daily USING(day,skater_hash)
+ SELECT day,transponder_id,${op}(score) over(partition by transponder_id order by day) total
+ FROM series LEFT JOIN daily USING(day,transponder_id)
  ), ranked AS (
- SELECT day,skater_hash,rank() over(partition by day order by total ${order})::int rank FROM running WHERE total IS NOT NULL
- ) SELECT day::text,rank FROM ranked WHERE skater_hash=$6 ORDER BY day`,
+ SELECT day,transponder_id,rank() over(partition by day order by total ${order})::int rank FROM running WHERE total IS NOT NULL
+ ) SELECT day::text,rank FROM ranked WHERE transponder_id=$6 ORDER BY day`,
       args,
     );
     return { ...info, points };
@@ -153,17 +153,17 @@ export async function leaderboard(
   const offset = (page - 1) * 50;
   const results = await db(
     `${base}, totals AS (
- SELECT skater_hash,${expr} score,sum(lap_count) laps,sum(distance_m) metres FROM filtered GROUP BY skater_hash
+ SELECT transponder_id,${expr} score,sum(lap_count) laps,sum(distance_m) metres FROM filtered GROUP BY transponder_id
  ), ranked AS (
- SELECT rank() over(order by score ${order})::int rank,row_number() over(order by score ${order},skater_hash)::int pos,
- count(*) over()::int participants,score::float8,laps::int,metres::bigint,skater_hash
+ SELECT rank() over(order by score ${order})::int rank,row_number() over(order by score ${order},transponder_id)::int pos,
+ count(*) over()::int participants,score::float8,laps::int,metres::bigint,transponder_id
  FROM totals WHERE score IS NOT NULL
- ), self AS (SELECT rank FROM ranked WHERE skater_hash=$6)
+ ), self AS (SELECT rank FROM ranked WHERE transponder_id=$6)
  SELECT rank,pos,participants,score,laps,metres::float8,
- b.board_name AS name,skater_hash=$6 mine,array_position($5::text[],skater_hash) member
- FROM ranked LEFT JOIN (SELECT skater_hash,board_name FROM cadology.board_names WHERE rink_id=$1) b USING(skater_hash)
+ b.board_name AS name,transponder_id=$6 mine,array_position($5::bigint[],transponder_id) member
+ FROM ranked LEFT JOIN cadology.board_names b USING(transponder_id)
  WHERE pos BETWEEN $7::int+1 AND $7::int+50 OR pos IN (1,10,25,100)
- OR skater_hash=$6 OR pos=(SELECT rank-1 FROM self) ORDER BY pos`,
+ OR transponder_id=$6 OR pos=(SELECT rank-1 FROM self) ORDER BY pos`,
     [...args, offset],
   );
   const me = results.find((r) => r.mine);
