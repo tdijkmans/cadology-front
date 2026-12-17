@@ -10,7 +10,6 @@ import {
 
 type Options = {
   db: Query;
-  secret: string;
   now?: Date;
   get?: typeof fetchSource;
   sleep?: (ms: number) => Promise<void>;
@@ -27,7 +26,6 @@ async function discover(
   year: number,
   offset: number,
   page: any,
-  secret: string,
   now: Date,
   checkpoint = true,
 ) {
@@ -44,7 +42,11 @@ async function discover(
     throw Error('Missing track length');
   const rows = new Map();
   let earliest: string | null = null;
-  for (const a of page.activities) {
+  const hashes = await identify(
+    db,
+    page.activities.map((a: { chipCode?: string }) => a.chipCode ?? ''),
+  );
+  for (const [index, a] of page.activities.entries()) {
     if (
       !Number.isSafeInteger(a.id) ||
       !Number.isFinite(Date.parse(a.startTime))
@@ -58,7 +60,7 @@ async function discover(
     const code = a.chipCode?.trim();
     rows.set(a.id, {
       sid: a.id,
-      hash: code ? identify(secret, code) : '',
+      hash: code ? hashes[index] : '',
       started: a.startTime,
       ended: end,
     });
@@ -193,7 +195,6 @@ export async function recalculate(db: Query) {
 
 export async function run({
   db,
-  secret,
   now = new Date(),
   get = fetchSource,
   sleep = wait,
@@ -202,7 +203,7 @@ export async function run({
   reconcile = false,
 }: Options) {
   const max = Math.min(50, limit);
-  const key = identify(secret, 'cadology:key-check');
+  const [key] = await identify(db, ['cadology:key-check']);
   const [control] = await db(
     `UPDATE cadology.control SET key_check=coalesce(key_check,$1)
  WHERE (key_check IS NULL OR key_check=$1) RETURNING *`,
@@ -275,7 +276,6 @@ export async function run({
                 offset +
                 '&order=desc',
             ),
-            secret,
             now,
             checkpoint,
           );

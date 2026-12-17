@@ -32,6 +32,5 @@ jobs:
         env:
           JOB: ${{ inputs.action || 'scheduled' }}
           SYNC_DATABASE_URL: ${{ secrets.SYNC_DATABASE_URL }}
-          SKATER_HMAC_KEY: ${{ secrets.SKATER_HMAC_KEY }}
           BACKFILL: ${{ vars.HAARLEM_BACKFILL }}
           MYLAPS_API_KEY: ${{ secrets.MYLAPS_API_KEY }}

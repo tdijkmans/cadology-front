@@ -68,7 +68,6 @@ jobs:
       - name: Deploy to the existing Amsterdam namespace
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SKATER_HMAC_KEY: ${{ secrets.SKATER_HMAC_KEY }}
         run: |
           doctl serverless install
           doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e

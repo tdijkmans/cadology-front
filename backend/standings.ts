@@ -53,7 +53,6 @@ function period(input: Record<string, any>, today: string) {
 }
 export async function leaderboard(
   db: Query,
-  secret: string,
   input: Record<string, any>,
   mode = 'board',
   now = new Date(),
@@ -80,8 +79,11 @@ export async function leaderboard(
   validate(input.mine == null || code(input.mine));
   const group = input.members ?? [];
   validate(Array.isArray(group) && group.length <= 50 && group.every(code));
-  const hashes = group.map((c: string) => identify(secret, c));
-  const mine = input.mine ? identify(secret, input.mine) : '';
+  const hashes = await identify(
+    db,
+    input.mine ? [...group, input.mine] : group,
+  );
+  const mine = input.mine ? hashes.pop() : '';
   const [location] = await db(
     'SELECT name,timezone FROM cadology.rink WHERE id=$1 AND enabled',
     [rink],
@@ -181,8 +183,6 @@ export async function leaderboard(
 }
 export async function serve(input: Record<string, any>, mode: string) {
   const url = process.env.DATABASE_URL;
-  const key = process.env.SKATER_HMAC_KEY;
-  if (!url || !key || key.length < 32)
-    throw Object.assign(Error('Not configured'), { status: 503 });
-  return leaderboard(connect(url), key, input, mode);
+  if (!url) throw Object.assign(Error('Not configured'), { status: 503 });
+  return leaderboard(connect(url), input, mode);
 }

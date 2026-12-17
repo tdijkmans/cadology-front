@@ -16,7 +16,6 @@ try {
     console.log(
       await run({
         db,
-        secret: env.SKATER_HMAC_KEY!,
         backfill,
         reconcile,
         limit: action === 'pilot' ? 50 : undefined,

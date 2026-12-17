@@ -5,8 +5,9 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { run, recalculate } from './jobs/sync.ts';
 import { UpstreamError } from './speedhive.ts';
-import type { Query } from './db.ts';
-const secret = 'cadology-test-only'.repeat(2);
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { identify, type Query } from './db.ts';
+
 const now = new Date('2026-12-17T15:00Z');
 const sleep = async () => {};
 const ride = (id: number, chipCode: string, startTime: string) => ({
@@ -46,20 +47,50 @@ async function get(path: string) {
   };
 }
 test('Haarlem PostgreSQL pilot', async (t) => {
-  const pg = new PGlite();
+  const pg = new PGlite({ extensions: { pgcrypto } });
   t.after(() => pg.close());
   const db: Query = async (s, p) =>
     (await pg.query(s, p)).rows as Record<string, any>[];
+  const bootstrap = readFileSync(
+    new URL('../database/migrations/000_identity.sql', import.meta.url),
+    'utf8',
+  );
   const sql = readFileSync(
     new URL('../database/migrations/001_cadology.sql', import.meta.url),
     'utf8',
   );
   await pg.exec(
     'CREATE ROLE cadology_reader;CREATE ROLE cadology_sync;BEGIN;' +
+      bootstrap +
       sql +
       'COMMIT;',
   );
-  const options = { db, get, now, secret, sleep };
+  await t.test(
+    'both roles can match riders without reading the key, redeployment preserves identity',
+    async () => {
+      const before = await identify(db, ['example', 'other']);
+      assert.notEqual(before[0], before[1]);
+      await pg.exec(bootstrap);
+      for (const role of ['cadology_reader', 'cadology_sync']) {
+        await db('SET ROLE ' + role);
+        await assert.rejects(
+          db('SELECT material FROM cadology_private.identity_key'),
+          /permission denied/,
+        );
+        await assert.rejects(
+          db('UPDATE cadology_private.identity_key SET material=material'),
+          /permission denied/,
+        );
+        assert.deepEqual(await identify(db, [' Example ', 'OTHER']), before);
+        await db('RESET ROLE');
+      }
+      await db('BEGIN');
+      await db('DELETE FROM cadology_private.identity_key');
+      await assert.rejects(pg.exec(bootstrap), /Missing Cadology key/);
+      await db('ROLLBACK');
+    },
+  );
+  const options = { db, get, now, sleep };
   await t.test('checkpoint, resume and unchanged sessions', async () => {
     assert.equal((await run({ ...options, limit: 2 })).requests, 2);
     assert.equal((await run(options)).requests, 5);
@@ -72,7 +103,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     'week, group ranks, ties, DST boundaries, target and daily progression',
     async () => {
       const q = { mine: 'A', date: '2026-12-17' };
-      const board = (await leaderboard(db, secret, q, 'board', now)) as any;
+      const board = (await leaderboard(db, q, 'board', now)) as any;
       assert.equal(board.start, '2026-12-14');
       assert.equal(board.partial, false);
       assert.deepEqual(
@@ -84,7 +115,6 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       const ask = async (metric: string) =>
         (await leaderboard(
           db,
-          secret,
           { ...q, metric, members: ['C', 'A'] },
           'board',
           now,
@@ -95,19 +125,11 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       assert.equal((await ask('longest')).me.score, 800);
       assert.equal((await ask('fastest')).me.rank, 2);
       assert.equal((await ask('speed')).me.rank, 2);
-      const progress = (await leaderboard(
-        db,
-        secret,
-        q,
-        'progress',
-        now,
-      )) as any;
+      const progress = (await leaderboard(db, q, 'progress', now)) as any;
       assert.equal(progress.points.length, 4);
       assert.equal(progress.points.at(-1).rank, 1);
-      await assert.rejects(
-        leaderboard(db, secret, { ...q, metric: 'constructor' }),
-      );
-      await assert.rejects(leaderboard(db, secret, { date: '2026-02-31' }));
+      await assert.rejects(leaderboard(db, { ...q, metric: 'constructor' }));
+      await assert.rejects(leaderboard(db, { date: '2026-02-31' }));
     },
   );
   await t.test('corrections and versioned rebuild', async () => {
@@ -121,19 +143,12 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     await db('delete from cadology.activity_statistics');
     assert.equal(await recalculate(db), 5);
     assert.equal((await db('select * from cadology.published')).length, 5);
-    await assert.rejects(run({ ...options, secret: secret + 'x' }), /mismatch/);
   });
   await t.test(
     'periods and daylight saving, missing times, re-import and retry delay',
     async () => {
       const status = async (period: string, date: string, until?: string) =>
-        leaderboard(
-          db,
-          secret,
-          { date, period, until },
-          'status',
-          now,
-        ) as Promise<any>;
+        leaderboard(db, { date, period, until }, 'status', now) as Promise<any>;
       assert.equal((await status('season', '2026-01-30')).start, '2025-07-01');
       assert.equal((await status('month', '2026-02-20')).end, '2026-02-28');
       assert.equal(
@@ -160,7 +175,6 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await run({ ...options, get: source });
       const result = (await leaderboard(
         db,
-        secret,
         { period: 'day', date: '2026-03-29', mine: 'DST' },
         'board',
         now,
@@ -185,14 +199,20 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await db('SET ROLE cadology_sync');
       for (let i = 0; i < 3; i++) await run({ ...options, get: page });
       assert.equal(
-        (await db('select * from cadology.activity where speedhive_id between 100 and 204'))
-          .length,
+        (
+          await db(
+            'select * from cadology.activity where speedhive_id between 100 and 204',
+          )
+        ).length,
         100,
       );
       await run({ ...options, get: page, reconcile: true });
       assert.equal(
-        (await db('select * from cadology.activity where speedhive_id between 100 and 204'))
-          .length,
+        (
+          await db(
+            'select * from cadology.activity where speedhive_id between 100 and 204',
+          )
+        ).length,
         105,
       );
       await db('RESET ROLE');
@@ -200,7 +220,6 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await assert.rejects(db('select * from cadology.activity_measurements'));
       const result = (await leaderboard(
         db,
-        secret,
         { date: '2026-12-17', period: 'day', page: 2, mine: 'B' },
         'board',
         now,
@@ -214,7 +233,6 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       );
       const excluded = (await leaderboard(
         db,
-        secret,
         { date: '2026-12-17', period: 'day', mine: 'B' },
         'board',
         now,
