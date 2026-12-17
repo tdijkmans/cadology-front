@@ -1,0 +1,19 @@
+{
+  "name": "cadology-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.ts ../functions/cadology.test.mjs",
+    "check": "tsc --noEmit",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

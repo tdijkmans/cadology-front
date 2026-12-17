@@ -33,7 +33,7 @@ test('health check leaves CORS to DigitalOcean', async () => {
   const result = await get('/');
   assert.equal(result.statusCode, 200);
   assert.equal(result.body.service, 'Cadology');
-  assert.deepEqual(result.body.routes, ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode']);
+  assert.deepEqual(result.body.routes, ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode', '/rinks','/standings','/standings/progress','/rinks/:id/status']);
   assert.ok(!Object.keys(result.headers).some(key => /^access-control-/i.test(key)));
 });
 
@@ -77,4 +77,13 @@ test('large responses can be requested without laps', async t => {
   const result = await get('/current/ABC', { summary: '1' });
   assert.equal(result.body.data[0].lapCount, 26000);
   assert.deepEqual(result.body.data[0].laps, []);
+});
+
+
+test('standings can be disabled independently from personal routes', async () => {
+  if(!process.env.DATABASE_URL){
+    assert.equal((await get('/standings')).statusCode,503);
+    assert.equal((await main({http:{path:'/standings/progress',method:'POST'}})).statusCode,503);
+  }
+  assert.equal((await get('/')).statusCode,200);
 });

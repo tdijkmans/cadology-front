@@ -14,7 +14,7 @@
       >Cadology
     </button>
     @if (s.active(); as chip) {
-      <button class="chip" (click)="go(4)">
+      <button class="chip" (click)="go(5)">
         <i></i>{{ chip.name || chip.code }} <span>⌄</span>
       </button>
     }
@@ -26,7 +26,7 @@
         Opslaan op dit apparaat mislukt. Controleer je browseropslag.
       </p>
     }
-    @if (!s.code() || page() === 4) {
+    @if (!s.code() || page() === 5) {
       @if (!s.code()) {
         <section class="hero intro">
           <div class="eyebrow">Mijn ijstijden</div>
@@ -124,6 +124,8 @@
           }
         </section>
       }
+    } @else if (page() === 4) {
+      <cad-standings />
     } @else {
       @if (s.busy()) {
         <div class="loading" role="status">Trainingen ophalen…</div>
@@ -141,7 +143,7 @@
         <section>
           <h2>Geen trainingen geladen</h2>
           <p>Controleer je transpondercode of kies een andere transponder.</p>
-          <button class="primary" (click)="go(4)">Naar profiel</button>
+          <button class="primary" (click)="go(5)">Naar profiel</button>
           <button class="link" (click)="refresh()">Verversen</button>
         </section>
       }
