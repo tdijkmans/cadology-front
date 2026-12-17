@@ -80,12 +80,12 @@ async function discover(
  WHERE NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=hash)
  ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,
  started_at=excluded.started_at, ended_at=excluded.ended_at,skater_hash=excluded.skater_hash,
- status=case when excluded.skater_hash='' then 'hidden'
+ status=case when excluded.skater_hash='' or a.due='infinity' then 'hidden'
  when (a.started_at,a.ended_at,a.skater_hash) is distinct from (excluded.started_at,excluded.ended_at,excluded.skater_hash)
  or a.status='hidden' or (a.status='complete' and a.ended_at is null and a.synced_at<$4::timestamptz-interval '1 hour')
  then 'pending' else a.status end,
  attempts=case when a.ended_at is distinct from excluded.ended_at then 0 else a.attempts end,
- due=case when a.ended_at is distinct from excluded.ended_at then excluded.due else a.due end
+ due=case when a.due='infinity' then a.due when a.ended_at is distinct from excluded.ended_at then excluded.due else a.due end
  )
  INSERT INTO cadology.sync_state AS s(rink_id,year,page_offset,last_count,covered_from,last_sync,last_success,complete,cycle_start)
  VALUES($2,$5,$6,$7,$8,$4,$4,$9,$4)
@@ -215,6 +215,8 @@ export async function run({
     errors = 0;
   const deadline = Date.now() + 480000;
   let failureStreak = 0;
+  let deniedDetail = false;
+  if (control.blocked) throw Error('Provider paused: manual review required');
   const stop = new Error('Budget exhausted or paused');
   async function request(path: string) {
     if (used >= max || Date.now() >= deadline) throw stop;
@@ -231,6 +233,17 @@ export async function run({
     } catch (e) {
       errors++;
       const status = e instanceof UpstreamError ? e.status : 0;
+      // Never retry denied sessions. Stop on a second denial or any provider-wide signal.
+      if (
+        status === 401 &&
+        path.startsWith('/training/activities/') &&
+        !deniedDetail &&
+        e instanceof UpstreamError &&
+        !e.pause
+      ) {
+        deniedDetail = true;
+        throw e;
+      }
       if (status === 404) throw e;
       if ([401, 403, 429, 503].includes(status) || ++failureStreak >= 3) {
         await db(
@@ -240,7 +253,11 @@ export async function run({
             Math.ceil(Math.max(1800, e instanceof UpstreamError ? e.pause : 0)),
           ],
         );
-        throw new Error('Provider paused: ' + status);
+        throw new Error(
+          'Provider paused: ' +
+            status +
+            (path.startsWith('/locations/') ? ' (list)' : ' (sessions)'),
+        );
       }
       if (path.startsWith('/locations/')) {
         await db(
@@ -339,6 +356,14 @@ export async function run({
         m = measurements(data, new Date(a.started_at));
       } catch (e) {
         if (e === stop || String(e).includes('Provider paused')) throw e;
+        if (e instanceof UpstreamError && e.status === 401) {
+          await db(
+            "UPDATE cadology.activity SET status='hidden',due='infinity' WHERE id=$1",
+            [a.id],
+          );
+          console.warn('Skipped one unauthorized session response (401)');
+          continue;
+        }
         const status =
           e instanceof UpstreamError && e.status === 404
             ? 'hidden'

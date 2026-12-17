@@ -240,6 +240,51 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       assert.equal(excluded.me, null);
     },
   );
+  await t.test(
+    'isolate one denied detail, stop on repeated or list denial',
+    async () => {
+      await db('BEGIN');
+      try {
+        await db('DELETE FROM cadology.exclusion');
+        await db("UPDATE cadology.activity SET status='hidden'");
+        const entries = items.slice(0, 3);
+        const source = async (path: string) => {
+          if (path.startsWith('/locations/')) return list(entries);
+          if (path.includes('/4/')) throw new UpstreamError(401, null);
+          return get(path);
+        };
+        await db('UPDATE cadology.activity SET due=$1', [now.toISOString()]);
+        const partial = await run({ ...options, get: source });
+        assert.equal(partial.errors, 1);
+        assert.equal(partial.requests, 4);
+        assert.equal((await run({ ...options, get: source })).requests, 1);
+        assert.equal(
+          (await db("select * from cadology.activity where status='complete'"))
+            .length,
+          2,
+        );
+        await db(
+          "UPDATE cadology.activity SET status='pending' WHERE speedhive_id in (5,3)",
+        );
+        const denied = async (): Promise<never> => {
+          throw new UpstreamError(401, null);
+        };
+        await assert.rejects(
+          run({
+            ...options,
+            get: async (path) =>
+              path.startsWith('/locations/') ? list(entries) : denied(),
+          }),
+          /401 .*sessions/,
+        );
+        await assert.rejects(run(options), /manual review/);
+        await db('UPDATE cadology.control SET blocked=false,resume_at=null');
+        await assert.rejects(run({ ...options, get: denied }), /401 .*list/);
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
   await t.test('provider cooldown and daily cap', async () => {
     await assert.rejects(
       run({
