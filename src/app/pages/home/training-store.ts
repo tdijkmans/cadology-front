@@ -129,6 +129,12 @@ export class TrainingStore {
     this.save('cad.chips', this.chips());
   }
   remove(code: string) {
+    const groups = read<{ name: string; codes: string[] }[]>('cad.groups', []);
+    if (groups.length)
+      this.save(
+        'cad.groups',
+        groups.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== code) })),
+      );
     this.chips.update((list) => list.filter((c) => c.code !== code));
     this.save('cad.chips', this.chips());
     for (const key of this.cache.keys()) {

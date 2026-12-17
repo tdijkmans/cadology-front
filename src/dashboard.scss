@@ -764,3 +764,51 @@ body {
     color: var(--blue);
   }
 }
+.cad cad-standings {
+  .rank-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .rank-filters label {
+    min-width: 0;
+  }
+  .rank-filters input,
+  .rank-filters select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 5px;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .pick {
+    padding: 5px 12px;
+    margin: 5px;
+  }
+  .positions {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 0;
+  }
+  .positions span {
+    padding: 8px;
+    background: #ffffff14;
+    border-radius: 10px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .positions b {
+    display: block;
+    font-size: 18px;
+    color: var(--lime);
+  }
+  @media (max-width: 365px) {
+    .rank-filters {
+      grid-template-columns: 1fr;
+    }
+  }
+}

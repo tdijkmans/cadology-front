@@ -1,4 +1,4 @@
-import {snapshot,storage} from './haarlem.js';
+import {serve} from '../../../../backend/standings.ts';
 // Cadology | DigitalOcean Web Function | Node.js 24 | entry point: main
 // GET /skater/:chipCode, /current/:chipCode, /previous/:chipCode
 // Editor test: {"action":"current","chipCode":"YOUR_CODE"}
@@ -32,7 +32,7 @@ function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
 
-export async function speedhive(path, signal) {
+async function speedhive(path, signal) {
   const headers = { Accept: 'application/json', Origin: 'https://sporthive.com' };
   if (process.env.MYLAPS_API_KEY) headers.Apikey = process.env.MYLAPS_API_KEY;
   const response = await fetch(api + path, {
@@ -154,28 +154,24 @@ async function activities(action, chipCode, summary, signal) {
   return { data, meta: { total: data.length, chipCode, fastestLap, mostLaps }, type };
 }
 
-async function standings(id, mine) {
-  if (id !== '2822') return reply(404, { message: 'Unknown rink' });
-  if (typeof mine !== 'string' || !/^[A-Z0-9_-]{0,64}$/i.test(mine))
-    return reply(400, { message: 'Invalid chip' });
-  if (!process.env.HAARLEM_STORAGE) return reply(503, { message: 'Sync not configured' });
-  try {
-    const now = new Date();
-    const store = await storage(process.env.HAARLEM_STORAGE, now);
-    const state = await store.read();
-    return state ? reply(200,snapshot(state,now,mine)) : reply(503,{ message:'Awaiting first sync' });
-  } catch {
-    return reply(502, { message: 'Ranking unavailable' });
-  }
-}
-
 export async function main(event = {}, context = {}) {
   const method = String(event.http?.method ?? 'GET').toUpperCase();
   if (method === 'OPTIONS') return reply(204, '');
+  const path = (event.http?.path || '').replace(/^\/?/, '/').replace(/\/$/, '');
+  const status = path.match(/^\/rinks\/(\d+)\/status$/);
+  const legacy = path.match(/^\/standings\/(\d+)$/);
+  const mode = status ? 'status' : path==='/rinks' ? 'rinks' : path==='/standings/progress' ? 'progress' :
+    path==='/standings' || legacy ? 'board' : null;
+  if(mode && ['GET','POST'].includes(method)){
+    try {
+      const params = status || legacy ? {...event,rinkId:(status||legacy)[1]} : event;
+      return reply(200,await serve(params,mode));
+    } catch (e) {
+      if(e.status===400 || e.status===404 || e.status===503) return reply(e.status,{message:e.status===400?'Invalid filters':e.status===404?'Unknown rink':'Standings not configured'});
+      return reply(502,{message:'Standings unavailable'});
+    }
+  }
   if (method !== 'GET') return reply(405, { message: 'Use GET' });
-  const path = event.http?.path || '';
-  const board = path.match(/^\/?standings\/(\d+)\/?$/);
-  if (board) return standings(board[1], event.mine ?? '');
   const route = path.match(/^\/?(skater|current|previous)\/([^/]+)\/?$/);
   let action = event.action;
   let code = event.chipCode;
@@ -186,7 +182,7 @@ export async function main(event = {}, context = {}) {
   } else if (path && path !== '/') {
     return reply(404, { message: 'Unknown route' });
   } else if (!action && !code) {
-    return reply(200, { service: 'Cadology', routes: ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode', '/standings/:rinkId'] });
+    return reply(200, { service: 'Cadology', routes: ['/skater/:chipCode', '/current/:chipCode', '/previous/:chipCode', '/rinks','/standings','/standings/progress','/rinks/:id/status'] });
   }
   if (!['skater', 'current', 'previous'].includes(action) ||
       typeof code !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(code)) {

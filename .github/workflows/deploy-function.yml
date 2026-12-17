@@ -4,11 +4,17 @@ on:
   pull_request:
     paths:
       - 'functions/**'
+      - 'database/**'
+      - 'shared/**'
+      - 'backend/**'
       - '.github/workflows/deploy-function.yml'
   push:
     branches: [main]
     paths:
       - 'functions/**'
+      - 'database/**'
+      - 'shared/**'
+      - 'backend/**'
   workflow_dispatch:
 
 permissions:
@@ -26,8 +32,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm ci --ignore-scripts --prefix functions/packages/default/Cadology-Serverless
-      - run: node --test functions/cadology.test.mjs
+      - run: npm ci --ignore-scripts --prefix backend
+      - run: cd backend && npm run check && npm test && npm run build
+      - run: npm ci && npm run lint && npm test -- --watch=false && npm run build
 
   deploy:
     needs: test
@@ -41,16 +48,31 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: cd backend && npm ci && npm run build
+      - name: Apply database migrations when configured
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: |
+          if [ -n "$MIGRATION_DATABASE_URL" ]; then
+            for file in database/migrations/*.sql; do
+              PGDATABASE="$MIGRATION_DATABASE_URL" psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$file"
+            done
+          fi
       - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
         with:
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
       - name: Deploy to the existing Amsterdam namespace
         env:
-          HAARLEM_STORAGE: ${{ secrets.HAARLEM_STORAGE }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SKATER_HMAC_KEY: ${{ secrets.SKATER_HMAC_KEY }}
         run: |
           doctl serverless install
           doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e
-          doctl serverless deploy functions
+          doctl serverless deploy dist/function
       - name: Verify the public endpoint
         run: |
           curl -fsS --retry 3 --max-time 20 \

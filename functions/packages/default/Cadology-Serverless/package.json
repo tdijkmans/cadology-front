@@ -1,8 +1,5 @@
 {
   "private": true,
   "type": "module",
-  "main": "index.js",
-  "dependencies": {
-    "aws4fetch": "1.0.20"
-  }
+  "main": "index.js"
 }

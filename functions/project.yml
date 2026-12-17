@@ -6,7 +6,8 @@ packages:
         main: main
         web: true
         environment:
-          HAARLEM_STORAGE: "${HAARLEM_STORAGE}"
+          DATABASE_URL: "${DATABASE_URL}"
+          SKATER_HMAC_KEY: "${SKATER_HMAC_KEY}"
         limits:
           timeout: 60000
           memory: 256

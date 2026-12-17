@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      action:
+        description: Job
+        type: choice
+        options: [pilot, scheduled, backfill, reconcile, recalculate]
+        default: pilot
 permissions:
   contents: read
 concurrency:
@@ -10,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    if: github.ref == 'refs/heads/main' && vars.HAARLEM_SYNC == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.HAARLEM_SYNC == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,8 +27,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm ci --ignore-scripts --prefix functions/packages/default/Cadology-Serverless
-      - run: node functions/sync-haarlem.mjs
+      - run: npm ci --ignore-scripts --prefix backend
+      - run: node backend/jobs/run.ts "$JOB"
         env:
-          HAARLEM_STORAGE: ${{ secrets.HAARLEM_STORAGE }}
+          JOB: ${{ inputs.action || 'scheduled' }}
+          SYNC_DATABASE_URL: ${{ secrets.SYNC_DATABASE_URL }}
+          SKATER_HMAC_KEY: ${{ secrets.SKATER_HMAC_KEY }}
+          BACKFILL: ${{ vars.HAARLEM_BACKFILL }}
           MYLAPS_API_KEY: ${{ secrets.MYLAPS_API_KEY }}
