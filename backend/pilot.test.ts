@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { run, recalculate, boardName } from './jobs/sync.ts';
 import { UpstreamError, measurements } from './speedhive.ts';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { identify, type Query } from './db.ts';
+import { transponderIds, type Query } from './db.ts';
 
 const now = new Date('2026-12-17T15:00Z');
 const sleep = async () => {};
@@ -83,12 +83,65 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       integrity +
       'COMMIT;',
   );
+  const migration = readFileSync(
+    new URL('../database/migrations/004_transponder.sql', import.meta.url),
+    'utf8',
+  );
   await t.test(
-    'both roles can match riders without reading the key, redeployment preserves identity',
+    'legacy upgrade links normalized codes and preserves statistics',
     async () => {
-      const before = await identify(db, ['example', 'other']);
-      assert.notEqual(before[0], before[1]);
-      await pg.exec(bootstrap);
+      await db('BEGIN');
+      try {
+        await db(`INSERT INTO cadology.activity(speedhive_id,rink_id,skater_hash,chip_code,board_name,started_at,track_length_m,status)
+        SELECT n,2822,cadology_private.identify(encode(public.digest('AB-12345','sha256'),'hex')),code,label,stamp::timestamptz,400,'complete'
+        FROM (VALUES (7,'ab-12345','Former','2026-02-01'),(8,'AB-12345','Now','2026-03-01')) x(n,code,label,stamp)`);
+        await db(`INSERT INTO cadology.activity_statistics(activity_id,version,lap_count,distance_m)
+        SELECT id,1,7,2800 FROM cadology.activity`);
+        await db(`INSERT INTO cadology.activity_measurements VALUES
+        ((SELECT min(id) FROM cadology.activity),'{30000}','{0}','{1}','{0}','{OK}',1,30000,1,'test')`);
+        await pg.exec(migration);
+        assert.deepEqual(
+          await db('select chip_code,board_name from cadology.transponder'),
+          [{ chip_code: 'AB-12345', board_name: 'Now' }],
+        );
+        assert.deepEqual(
+          await db(
+            'select count(distinct transponder_id)::int as devices,sum(lap_count)::int as laps from cadology.published',
+          ),
+          [{ devices: 1, laps: 14 }],
+        );
+        assert.equal(
+          (await db('select * from cadology.activity_measurements')).length,
+          1,
+        );
+        assert.equal(
+          (
+            await db(
+              "select * from information_schema.columns where table_schema='cadology' and table_name='activity' and column_name in ('skater_hash','chip_code','board_name')",
+            )
+          ).length,
+          0,
+        );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'inconsistent legacy identity stops migration atomically',
+    async () => {
+      await db('BEGIN');
+      await db(
+        "insert into cadology.activity(speedhive_id,rink_id,skater_hash,started_at,track_length_m) values(8,2822,'legacy',now(),400)",
+      );
+      await assert.rejects(pg.exec(migration), /Missing or inconsistent/);
+      await db('ROLLBACK');
+    },
+  );
+  await pg.exec('BEGIN;' + migration + 'COMMIT;');
+  await t.test(
+    'restricted roles cannot read the key or compute HMACs',
+    async () => {
       for (const role of ['cadology_reader', 'cadology_sync']) {
         await db('SET ROLE ' + role);
         await assert.rejects(
@@ -96,16 +149,11 @@ test('Haarlem PostgreSQL pilot', async (t) => {
           /permission denied/,
         );
         await assert.rejects(
-          db('UPDATE cadology_private.identity_key SET material=material'),
+          db("SELECT cadology_private.identify(repeat('0',64))"),
           /permission denied/,
         );
-        assert.deepEqual(await identify(db, [' Example ', 'OTHER']), before);
         await db('RESET ROLE');
       }
-      await db('BEGIN');
-      await db('DELETE FROM cadology_private.identity_key');
-      await assert.rejects(pg.exec(bootstrap), /Missing Cadology key/);
-      await db('ROLLBACK');
     },
   );
   const options = { db, get, now, sleep };
@@ -168,7 +216,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         assert.equal(first.me.name, '❄️Komeet🚀');
         assert.deepEqual(
           await db(
-            'SELECT chip_code,board_name FROM cadology.activity WHERE speedhive_id=4',
+            "SELECT chip_code,board_name FROM cadology.transponder WHERE chip_code='A'",
           ),
           [{ chip_code: 'A', board_name: '❄️Komeet🚀' }],
         );
@@ -182,7 +230,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         assert.equal((await refresh(null)).me.name, 'A');
         assert.deepEqual(
           await db(
-            'SELECT chip_code,board_name FROM cadology.activity WHERE speedhive_id=4',
+            "SELECT chip_code,board_name FROM cadology.transponder WHERE chip_code='A'",
           ),
           [{ chip_code: 'A', board_name: null }],
         );
@@ -204,54 +252,65 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     },
   );
   await t.test(
-    'repair beyond first page with no discovery, new details or identity guessing',
+    'backfill never overwrites newer labels, unknown members retain positions and no key is needed',
     async () => {
       await db('BEGIN');
       try {
-        await db(
-          'update cadology.activity set chip_code=null where speedhive_id in (1,2)',
-        );
-        await db('update cadology.sync_state set repair_offset=0');
-        await db('SET ROLE cadology_sync');
-        const page = async (path: string) => {
-          assert.ok(path.startsWith('/locations/'));
-          const offset = Number(
-            new URL(path, 'https://example.org').searchParams.get('offset'),
-          );
-          const head = items.slice(0, 3);
-          return {
-            ...list(
-              offset === 0
-                ? head
-                : [
-                    { ...items[3], chipLabel: 'Test' },
-                    { ...items[4], chipCode: 'Other' },
-                    ride(99, 'Q', '2026-01-01T10:00Z'),
-                  ],
-            ),
-            activityCount: 10,
-          };
-        };
-        assert.equal((await run({ ...options, get: page })).requests, 2);
-        assert.deepEqual(
-          await db(
-            'select chip_code,board_name from cadology.activity where speedhive_id=2',
-          ),
-          [{ chip_code: 'A', board_name: 'Test' }],
+        await db('DELETE FROM cadology_private.identity_key');
+        const recent = items.map((x) => ({
+          ...x,
+          chipCode: x.chipCode.toLowerCase(),
+          chipLabel: 'New',
+        }));
+        const source = async (path: string) =>
+          path.startsWith('/locations/') ? list(recent) : get(path);
+        await run({ ...options, get: source });
+        await run({
+          ...options,
+          get: async (path) =>
+            path.startsWith('/locations/')
+              ? {
+                  ...list([{ ...items[3], chipLabel: 'Old' }]),
+                  activityCount: 10,
+                }
+              : get(path),
+        });
+        assert.equal(
+          (await db('select * from cadology.transponder')).length,
+          3,
         );
         assert.equal(
           (
             await db(
-              'select chip_code from cadology.activity where speedhive_id=1',
+              "select board_name from cadology.transponder where chip_code='A'",
             )
-          )[0].chip_code,
-          null,
+          )[0].board_name,
+          'New',
         );
-        assert.equal((await db('select * from cadology.activity')).length, 5);
-        assert.deepEqual(
-          await db('select page_offset,repair_offset from cadology.sync_state'),
-          [{ page_offset: 1, repair_offset: 2 }],
+        await db('SET ROLE cadology_reader');
+        const ids = await transponderIds(db, ['A', 'missing', 'a']);
+        assert.equal(ids[0], ids[2]);
+        assert.equal(ids[1], '0');
+        const group = (await leaderboard(
+          db,
+          { mine: 'a', members: ['missing', 'A'] },
+          'board',
+          now,
+        )) as any;
+        assert.equal(group.me.member, 2);
+        assert.equal(group.me.name, 'New');
+        assert.equal(
+          (
+            (await leaderboard(
+              db,
+              { members: ['missing'] },
+              'board',
+              now,
+            )) as any
+          ).participants,
+          0,
         );
+        assert.equal(JSON.stringify(group).includes('transponder_id'), false);
       } finally {
         await db('ROLLBACK');
       }
@@ -299,13 +358,6 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         );
         await run(options);
         assert.equal((await db('select * from cadology.published')).length, 5);
-        await db('update cadology.activity_measurements set source_count=99');
-        await pg.exec(integrity);
-        assert.equal(
-          (await db("select * from cadology.activity where status='retry'"))
-            .length,
-          5,
-        );
       } finally {
         await db('ROLLBACK');
       }
@@ -317,8 +369,8 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await db('BEGIN');
       try {
         await db(
-          `insert into cadology.activity(speedhive_id,rink_id,skater_hash,started_at,track_length_m,status,due)
-        select n,2822,'test', '2026-12-01',400,'pending',$1 from generate_series(500,905) n`,
+          `insert into cadology.activity(speedhive_id,rink_id,transponder_id,started_at,track_length_m,status,due)
+        select n,2822,(SELECT min(id) FROM cadology.transponder), '2026-12-01',400,'pending',$1 from generate_series(500,905) n`,
           [now.toISOString()],
         );
         await db(
@@ -474,7 +526,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await db('RESET ROLE');
       await db('SET ROLE cadology_reader');
       await assert.rejects(db('select * from cadology.activity_measurements'));
-      await assert.rejects(db('select chip_code from cadology.activity'));
+      await assert.rejects(db('select chip_code from cadology.transponder'));
       const result = (await leaderboard(
         db,
         { date: '2026-12-17', period: 'day', page: 2, mine: 'B' },
@@ -485,8 +537,30 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       assert.equal(result.me.rank, 1);
       assert.equal(result.rows[0].pos, 51);
       await db('RESET ROLE');
-      await db(
-        'INSERT INTO cadology.exclusion SELECT skater_hash FROM cadology.activity WHERE speedhive_id=5',
+      const [row] = await db(
+        "select cadology_private.identify(encode(public.digest('B','sha256'),'hex')) as digest",
+      );
+      const exclude = readFileSync(
+        new URL('../database/exclude.sql', import.meta.url),
+        'utf8',
+      );
+      await pg.exec(exclude.replaceAll(":'digest'", "'" + row.digest + "'"));
+      assert.equal(
+        (await db("select * from cadology.transponder where chip_code='B'"))
+          .length,
+        0,
+      );
+      await db('SET ROLE cadology_sync');
+      await run({
+        ...options,
+        get: async () => ({ ...list([items[0]]), activityCount: 100 }),
+        limit: 1,
+      });
+      await db('RESET ROLE');
+      assert.equal(
+        (await db('select * from cadology.activity where speedhive_id=5'))
+          .length,
+        0,
       );
       const excluded = (await leaderboard(
         db,

@@ -48,8 +48,10 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cadology_test
         run: |
+          psql --dbname="$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE cadology_reader; CREATE ROLE cadology_sync;'
           bash database/migrate.sh
           bash database/migrate.sh
+          psql --dbname="$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'SET ROLE cadology_reader; SELECT transponder_id FROM cadology.published LIMIT 0;'
       - run: npm ci --ignore-scripts --prefix backend
       - run: cd backend && npm run check && npm test && npm run build
       - run: npm ci && npm run lint && npm test -- --watch=false && npm run build
@@ -93,3 +95,13 @@ jobs:
           curl -fsS --retry 3 --max-time 20 \
             'https://faas-ams3-2a2df116.doserverless.co/api/v1/web/fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e/default/Cadology-Serverless' \
             | jq -e '.service == "Cadology" and (.routes | index("/current/:chipCode") != null)'
+
+      - name: Verify the deployed standings query
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            curl -fsS --retry 3 --max-time 30 \
+              'https://faas-ams3-2a2df116.doserverless.co/api/v1/web/fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e/default/Cadology-Serverless/standings?rinkId=2822&period=week&metric=laps' \
+              | jq -e '(.rows | type) == "array"'
+          fi

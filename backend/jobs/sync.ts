@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { type Query, identify } from '../db.ts';
+import { type Query } from '../db.ts';
 import { fetchSource, measurements, UpstreamError } from '../speedhive.ts';
 import {
   calculate,
@@ -34,7 +34,6 @@ async function discover(
   page: any,
   now: Date,
   checkpoint = true,
-  repairOnly = false,
 ) {
   if (
     page.location?.id !== rink.speedhive_id ||
@@ -50,11 +49,9 @@ async function discover(
   if (offset > 0 && !page.activities.length) {
     // Deletions can move the last page behind an old cursor. An empty tail
     // is not evidence that all previously observed sessions disappeared.
-    if (repairOnly || checkpoint)
+    if (checkpoint)
       await db(
-        repairOnly
-          ? 'UPDATE cadology.sync_state SET repair_offset=0 WHERE rink_id=$1 AND year=$2'
-          : 'UPDATE cadology.sync_state SET page_offset=0,complete=false,covered_from=NULL WHERE rink_id=$1 AND year=$2',
+        'UPDATE cadology.sync_state SET page_offset=0,complete=false,covered_from=NULL WHERE rink_id=$1 AND year=$2',
         [rink.id, year],
       );
     return { through: 0, done: true, size: 0 };
@@ -64,11 +61,7 @@ async function discover(
     throw Error('Missing track length');
   const rows = new Map();
   let earliest: string | null = null;
-  const hashes = await identify(
-    db,
-    page.activities.map((a: { chipCode?: string }) => a.chipCode ?? ''),
-  );
-  for (const [index, a] of page.activities.entries()) {
+  for (const a of page.activities) {
     if (
       rows.has(a.id) ||
       !Number.isSafeInteger(a.id) ||
@@ -85,9 +78,8 @@ async function discover(
       throw Error('Invalid chip code');
     rows.set(a.id, {
       sid: a.id,
-      code: code || null,
+      code: code?.toUpperCase() || null,
       label: boardName(a.chipLabel, code ?? ''),
-      hash: code ? hashes[index] : '',
       started: a.startTime,
       ended: end,
     });
@@ -97,33 +89,34 @@ async function discover(
   const last = page.activities.at(-1);
   const through = last ? Date.parse(last.endTime ?? last.startTime) : 0;
   const next = done ? 0 : offset + Math.max(1, page.activities.length - 10);
-  if (repairOnly) {
-    // Update only known activities. A repair must never advance discovery,
-    // enqueue historical sessions or match a reassigned transponder.
-    await db(
-      `WITH patched AS (
-      UPDATE cadology.activity a SET chip_code=i.code, board_name=i.label
-      FROM jsonb_to_recordset($1::jsonb) i(sid bigint,code text,label text,hash text)
-      WHERE a.rink_id=$2 AND a.speedhive_id=i.sid AND a.skater_hash=i.hash
-      AND a.chip_code IS NULL AND i.code IS NOT NULL
-      AND NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=i.hash)
-    ) UPDATE cadology.sync_state SET repair_offset=$4 WHERE rink_id=$2 AND year=$3`,
-      [JSON.stringify([...rows.values()]), rink.id, year, done ? null : next],
-    );
-    return { through, done, size: page.activities.length };
-  }
+  // The latest observation wins even when a page contains several rides
+  // by one transponder. RETURNING supplies IDs in the same SQL snapshot.
   await db(
     `WITH input AS (
- SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,code text,label text,hash text,started timestamptz,ended timestamptz)
+ SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,code text,label text,started timestamptz,ended timestamptz)
+ ), latest AS (
+ SELECT DISTINCT ON (code) code,label,started,sid FROM input
+ WHERE code IS NOT NULL ORDER BY code,started DESC,sid DESC
+ ), devices AS (
+ INSERT INTO cadology.transponder AS t(chip_code,board_name,label_started_at,label_speedhive_id)
+ SELECT code,label,started,sid FROM latest WHERE NOT cadology_private.excluded(code)
+ ON CONFLICT(chip_code) DO UPDATE SET (board_name,label_started_at,label_speedhive_id)=(
+   SELECT label,stamp,source_id FROM (VALUES
+     (excluded.board_name,excluded.label_started_at,excluded.label_speedhive_id,1),
+     (t.board_name,t.label_started_at,t.label_speedhive_id,0)
+   ) AS candidates(label,stamp,source_id,priority)
+   ORDER BY stamp DESC,source_id DESC,priority DESC LIMIT 1
+ )
+ RETURNING id,chip_code
  ), saved AS (
- INSERT INTO cadology.activity AS a(speedhive_id,rink_id,chip_code,board_name,skater_hash,started_at,ended_at,track_length_m,status,due,seen_at)
- SELECT sid,$2,code,label,hash,started,ended,$3,case when hash='' then 'hidden' else 'pending' end,
+ INSERT INTO cadology.activity AS a(speedhive_id,rink_id,transponder_id,started_at,ended_at,track_length_m,status,due,seen_at)
+ SELECT sid,$2,d.id,started,ended,$3,case when d.id IS NULL then 'hidden' else 'pending' end,
  greatest($4::timestamptz,coalesce(ended,$4::timestamptz)+interval '15 minutes'),$4 FROM input
- WHERE NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=hash)
- ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,chip_code=excluded.chip_code,board_name=excluded.board_name,
- started_at=excluded.started_at, ended_at=excluded.ended_at,skater_hash=excluded.skater_hash,
- status=case when excluded.skater_hash='' or a.due='infinity' then 'hidden'
- when (a.started_at,a.ended_at,a.skater_hash) is distinct from (excluded.started_at,excluded.ended_at,excluded.skater_hash)
+ LEFT JOIN devices d ON d.chip_code=input.code WHERE input.code IS NULL OR d.id IS NOT NULL
+ ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,
+ started_at=excluded.started_at, ended_at=excluded.ended_at,transponder_id=excluded.transponder_id,
+ status=case when excluded.transponder_id IS NULL or a.due='infinity' then 'hidden'
+ when (a.started_at,a.ended_at,a.transponder_id) is distinct from (excluded.started_at,excluded.ended_at,excluded.transponder_id)
  or a.status='hidden' or (a.status='complete' and a.ended_at is null and a.synced_at<$4::timestamptz-interval '1 hour')
  then 'pending' else a.status end,
  attempts=case when a.ended_at is distinct from excluded.ended_at then 0 else a.attempts end,
@@ -132,7 +125,6 @@ async function discover(
  INSERT INTO cadology.sync_state AS s(rink_id,year,page_offset,last_count,covered_from,last_sync,last_success,complete,cycle_start)
  VALUES($2,$5,$6,$7,$8,$4,$4,$9,$4)
  ON CONFLICT(rink_id,year) DO UPDATE SET last_sync=$4,last_success=$4,
- repair_offset=CASE WHEN s.repair_offset=0 AND $10=0 THEN nullif($6,0) ELSE s.repair_offset END,
  covered_from=CASE WHEN $11 THEN least(s.covered_from,$8::date) ELSE s.covered_from END,
  complete=s.complete OR ($9 AND $11),
  page_offset=case when NOT $11 THEN s.page_offset
@@ -246,14 +238,11 @@ export async function run({
   reconcile = false,
 }: Options) {
   const max = Math.min(50, limit);
-  const [key] = await identify(db, ['cadology:key-check']);
   const [control] = await db(
-    `UPDATE cadology.control SET key_check=coalesce(key_check,$1)
- WHERE (key_check IS NULL OR key_check=$1) RETURNING *`,
-    [key],
+    'SELECT version,consecutive_denials,blocked FROM cadology.control',
   );
   if (!control || control.version !== calculationVersion)
-    throw Error('HMAC key or calculation version mismatch');
+    throw Error('Calculation version mismatch');
   let used = 0,
     errors = 0;
   const deadline = Date.now() + 480000;
@@ -331,11 +320,6 @@ export async function run({
       const years = [year];
       if (backfill || today.slice(5, 7) < '07') years.push(year - 1);
       if (backfill && today.slice(5, 7) < '07') years.push(year - 2);
-      const repairs = await db(
-        `SELECT year,repair_offset FROM cadology.sync_state
-        WHERE rink_id=$1 AND repair_offset IS NOT NULL ORDER BY year DESC`,
-        [rink.id],
-      );
       for (const y of years) {
         if (y !== year && !(await room())) continue;
         const list = async (offset: number, checkpoint = true) =>
@@ -400,37 +384,11 @@ export async function run({
           await list(offset);
         }
       }
-      // At most one extra list page per rink and run, within the shared budget.
-      for (const repair of repairs) {
-        const [state] = await db(
-          `SELECT repair_offset, EXISTS(
-          SELECT FROM cadology.activity a WHERE a.rink_id=$1 AND a.chip_code IS NULL
-          AND a.skater_hash<>'' AND extract(year FROM a.started_at AT TIME ZONE $3)=$2
-          AND NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=a.skater_hash)
-        ) AS missing FROM cadology.sync_state WHERE rink_id=$1 AND year=$2`,
-          [rink.id, repair.year, rink.timezone],
-        );
-        if (state.repair_offset == null) continue;
-        if (!state.missing) {
-          await db(
-            'UPDATE cadology.sync_state SET repair_offset=NULL WHERE rink_id=$1 AND year=$2',
-            [rink.id, repair.year],
-          );
-          continue;
-        }
-        const offset = state.repair_offset;
-        const page = await request(
-          listPath(rink.speedhive_id, repair.year, offset),
-        );
-        await discover(db, rink, repair.year, offset, page, now, false, true);
-        break;
-      }
     }
     const rows = await db(
       `SELECT a.id,a.speedhive_id,a.started_at,a.attempts,a.track_length_m FROM cadology.activity a JOIN cadology.rink r ON r.id=a.rink_id
  WHERE r.enabled AND (a.status IN ('pending','retry') OR ($3 AND status='complete' AND
- a.started_at>=$1::timestamptz-interval '2 days' AND a.synced_at<$1::timestamptz-interval '12 hours')) AND a.due<=$1 AND NOT EXISTS
- (SELECT FROM cadology.exclusion e WHERE e.skater_hash=a.skater_hash)
+ a.started_at>=$1::timestamptz-interval '2 days' AND a.synced_at<$1::timestamptz-interval '12 hours')) AND a.due<=$1 AND a.transponder_id IS NOT NULL
  ORDER BY (status='complete'),a.started_at DESC LIMIT $2`,
       [now.toISOString(), max - used, reconcile],
     );
@@ -490,7 +448,7 @@ export async function run({
   const [counts] = await db(`SELECT
     count(*) FILTER(WHERE status IN ('pending','retry'))::int queued,
     count(*) FILTER(WHERE status='failed')::int failed,
-    count(*) FILTER(WHERE chip_code IS NULL AND skater_hash<>'' AND status<>'hidden')::int AS missing_codes
+    count(*) FILTER(WHERE transponder_id IS NULL AND status<>'hidden')::int AS missing_codes
     FROM cadology.activity`);
   return { requests: used, errors, denied, incomplete, throttled, ...counts };
 }
