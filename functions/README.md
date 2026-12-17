@@ -39,6 +39,8 @@ Tests use synthetic Speedhive results and an isolated PostgreSQL engine (PGlite)
 
 ## Jobs and operations
 
+Before any provider call, the importer waits up to three minutes for the migration filenames from its checkout to appear in cadology.applied_migrations. If deployment failed, fix it first. If the schema is newer than the checkout, launch a fresh job on main.
+
 All scheduled and manual jobs share a concurrency group. Do not run a separate local writer at the same time. The scheduler requests four runs per hour, subject to GitHub delays. The shared database cap is 4,800 calls per PostgreSQL day across rinks. Each run reserves before calling the provider, stops after at most 50 requests or about eight minutes, and waits two seconds plus jitter between calls. These limits apply to import jobs. Personal requests have a separate path. They are proposed limits, not provider guarantees.
 
 - scheduled refreshes recent activity pages and prioritises newest pending details. A changed end time queues a refresh after a 15 minute quiet period. Incomplete activities and failed requests make the relevant period provisional.
