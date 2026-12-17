@@ -15,11 +15,7 @@ interface Rider {
   metres: number;
 }
 export function riderName(name: string | null, local?: string) {
-  // Older API deployments returned a shortened hash as the name.
-  return (
-    (name && !/^Rijder [A-F0-9]{8}$/i.test(name) ? name : local?.trim()) ||
-    '—'
-  );
+  return name?.trim() || local?.trim() || '—';
 }
 
 interface Point {

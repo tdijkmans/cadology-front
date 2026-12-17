@@ -1,9 +1,11 @@
 import { score, gap, riderName } from './standings';
 describe('Klassement', () => {
-  it('prefers the MYLAPS label and never displays old aliases', () => {
+  it('keeps the chosen MYLAPS label even when it resembles a code or alias', () => {
     expect(riderName('❄️Komeet🚀', 'AA-12345')).toBe('❄️Komeet🚀');
     expect(riderName(null, 'AA-12345')).toBe('AA-12345');
-    expect(riderName('Rijder 1234ABCD')).toBe('—');
+    expect(riderName('Rijder 1234ABCD')).toBe('Rijder 1234ABCD');
+    expect(riderName('  Ice  Ice!  ')).toBe('Ice  Ice!');
+    expect(riderName('  ', 'AA-12345')).toBe('AA-12345');
     expect(riderName('AA-12345')).toBe('AA-12345');
     expect(riderName(null)).toBe('—');
   });

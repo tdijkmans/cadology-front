@@ -108,11 +108,13 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     'board labels refresh on discovery without refetching laps',
     async () => {
       assert.equal(boardName('AA-12345', 'AA-12345'), 'AA-12345');
-      assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), '🚲 aa 12345 🚲');
       assert.equal(boardName('  ', 'AA-12345'), 'AA-12345');
-      assert.equal(boardName('BB-54321', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('BB-54321', 'AA-12345'), 'BB-54321');
       assert.equal(boardName(undefined, ' AA-12345 '), 'AA-12345');
       assert.equal(boardName('❄️Komeet🚀', 'AA-12345'), '❄️Komeet🚀');
+      const chosen = 'e\u0301  IJSSS ' + '🚀'.repeat(70);
+      assert.equal(boardName('  ' + chosen + '  ', 'AA-12345'), chosen);
       assert.equal(boardName(null, 'bad/code'), null);
       assert.equal(boardName(null, ''), null);
       await db('BEGIN');
