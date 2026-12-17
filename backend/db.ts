@@ -9,7 +9,7 @@ export function connect(url: string): Query {
   return async (sql, params = []) =>
     db.query(sql, params) as Promise<Record<string, any>[]>;
 }
-// Normalise locally so transponder codes never appear in SQL parameters.
+// Fingerprint locally for matching. Only the import separately stores the source code.
 export async function identify(db: Query, codes: string[]): Promise<string[]> {
   if (!codes.length) return [];
   const fingerprints = codes.map((code) =>
