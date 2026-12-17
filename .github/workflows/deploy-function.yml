@@ -51,6 +51,7 @@ jobs:
           psql --dbname="$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE cadology_reader; CREATE ROLE cadology_sync;'
           bash database/migrate.sh
           bash database/migrate.sh
+          psql --dbname="$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'SET ROLE cadology_sync; SELECT filename FROM cadology.applied_migrations;'
           psql --dbname="$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'SET ROLE cadology_reader; SELECT transponder_id FROM cadology.published LIMIT 0;'
       - run: npm ci --ignore-scripts --prefix backend
       - run: cd backend && npm run check && npm test && npm run build
