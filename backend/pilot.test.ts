@@ -107,10 +107,16 @@ test('Haarlem PostgreSQL pilot', async (t) => {
   await t.test(
     'board labels refresh on discovery without refetching laps',
     async () => {
-      assert.equal(boardName('AA-12345', 'AA-12345'), null);
-      assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), null);
-      assert.equal(boardName('  ', 'AA-12345'), null);
-      assert.equal(boardName('BB-54321', 'AA-12345'), null);
+      assert.equal(boardName('AA-12345', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), '🚲 aa 12345 🚲');
+      assert.equal(boardName('  ', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('BB-54321', 'AA-12345'), 'BB-54321');
+      assert.equal(boardName(undefined, ' AA-12345 '), 'AA-12345');
+      assert.equal(boardName('❄️Komeet🚀', 'AA-12345'), '❄️Komeet🚀');
+      const chosen = 'e\u0301  IJSSS ' + '🚀'.repeat(70);
+      assert.equal(boardName('  ' + chosen + '  ', 'AA-12345'), chosen);
+      assert.equal(boardName(null, 'bad/code'), null);
+      assert.equal(boardName(null, ''), null);
       await db('BEGIN');
       try {
         const refresh = async (label: string | null) => {
@@ -152,16 +158,17 @@ test('Haarlem PostgreSQL pilot', async (t) => {
           first.rows.filter((r: any) => r.name === '❄️Komeet🚀').length,
           2,
         );
-        assert.equal(first.rows.filter((r: any) => r.name === null).length, 1);
+        assert.equal(first.rows.filter((r: any) => r.name === 'C').length, 1);
         assert.equal((await refresh('Schaatser')).me.name, 'Schaatser');
-        assert.equal((await refresh(null)).me.name, null);
+        assert.equal((await refresh(null)).me.name, 'A');
+        assert.equal((await refresh('Terug')).me.name, 'Terug');
         await db(
           "update cadology.activity set status='hidden' where speedhive_id=4",
         );
         assert.equal(
           (
             await db(
-              "select * from cadology.board_names where board_name='Older label'",
+              "select * from cadology.board_names where board_name in ('Older label','Terug')",
             )
           ).length,
           0,

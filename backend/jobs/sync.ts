@@ -21,23 +21,10 @@ const localDay = (now: Date, timezone: string) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(now);
 
 export function boardName(value: unknown, code: string): string | null {
-  if (!code || typeof value !== 'string') return null;
-  const label = value
-    .normalize('NFC')
-    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
-    .trim();
-  if (!label || label.length > 128) return null;
-  const compact = (s: string) =>
-    s
-      .normalize('NFKC')
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '');
-  const chip = compact(code);
-  const text = compact(label);
-  if (!chip || text === chip || (chip.length >= 5 && text.includes(chip)))
-    return null;
-  if (/^[A-Z]{2}[-_ ]?\d{5,}$/i.test(label)) return null;
-  return label;
+  const label = typeof value === 'string' ? value.trim() : '';
+  if (label) return label;
+  const chipCode = code.trim();
+  return /^[A-Z0-9_-]{1,64}$/i.test(chipCode) ? chipCode : null;
 }
 
 async function discover(

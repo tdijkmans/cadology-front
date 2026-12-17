@@ -15,11 +15,7 @@ interface Rider {
   metres: number;
 }
 export function riderName(name: string | null, local?: string) {
-  // Older API deployments returned a shortened hash as the name.
-  return (
-    (name && !/^Rijder [A-F0-9]{8}$/i.test(name) ? name : local?.trim()) ||
-    'Geen bordnaam'
-  );
+  return name?.trim() || local?.trim() || '—';
 }
 
 interface Point {
@@ -222,7 +218,7 @@ export class Standings {
     const chip = this.store
       .chips()
       .find((c) => c.code === this.members()[(r.member ?? 0) - 1]);
-    return riderName(r.name, r.mine ? this.store.active()?.name : chip?.name);
+    return riderName(r.name, r.mine ? this.store.code() : chip?.code);
   }
   reset() {
     this.page.set(1);
