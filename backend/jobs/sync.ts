@@ -22,9 +22,8 @@ const localDay = (now: Date, timezone: string) =>
 
 export function boardName(value: unknown, code: string): string | null {
   const label = typeof value === 'string' ? value.trim() : '';
-  if (label) return label;
-  const chipCode = code.trim();
-  return /^[A-Z0-9_-]{1,64}$/i.test(chipCode) ? chipCode : null;
+  // MYLAPS also uses the exact transponder code as its default label.
+  return label && label !== code.trim() ? label : null;
 }
 
 async function discover(
@@ -35,15 +34,31 @@ async function discover(
   page: any,
   now: Date,
   checkpoint = true,
+  repairOnly = false,
 ) {
   if (
     page.location?.id !== rink.speedhive_id ||
     !Array.isArray(page.activities) ||
     !Number.isSafeInteger(page.activityCount) ||
-    page.activityCount < 0 ||
+    page.activityCount < page.activities.length ||
+    page.activities.length > 100 ||
+    (page.activities.length &&
+      offset + page.activities.length > page.activityCount) ||
     (!page.activities.length && page.activityCount > offset)
   )
     throw Error('Invalid activity page');
+  if (offset > 0 && !page.activities.length) {
+    // Deletions can move the last page behind an old cursor. An empty tail
+    // is not evidence that all previously observed sessions disappeared.
+    if (repairOnly || checkpoint)
+      await db(
+        repairOnly
+          ? 'UPDATE cadology.sync_state SET repair_offset=0 WHERE rink_id=$1 AND year=$2'
+          : 'UPDATE cadology.sync_state SET page_offset=0,complete=false,covered_from=NULL WHERE rink_id=$1 AND year=$2',
+        [rink.id, year],
+      );
+    return { through: 0, done: true, size: 0 };
+  }
   const length = page.location.trackLength;
   if (!Number.isInteger(length) || length <= 0)
     throw Error('Missing track length');
@@ -55,6 +70,7 @@ async function discover(
   );
   for (const [index, a] of page.activities.entries()) {
     if (
+      rows.has(a.id) ||
       !Number.isSafeInteger(a.id) ||
       !Number.isFinite(Date.parse(a.startTime))
     )
@@ -65,8 +81,11 @@ async function discover(
     const day = localDay(new Date(end ?? a.startTime), rink.timezone);
     if (!earliest || day < earliest) earliest = day;
     const code = a.chipCode?.trim();
+    if (code && !/^[A-Z0-9_-]{1,64}$/i.test(code))
+      throw Error('Invalid chip code');
     rows.set(a.id, {
       sid: a.id,
+      code: code || null,
       label: boardName(a.chipLabel, code ?? ''),
       hash: code ? hashes[index] : '',
       started: a.startTime,
@@ -78,15 +97,30 @@ async function discover(
   const last = page.activities.at(-1);
   const through = last ? Date.parse(last.endTime ?? last.startTime) : 0;
   const next = done ? 0 : offset + Math.max(1, page.activities.length - 10);
+  if (repairOnly) {
+    // Update only known activities. A repair must never advance discovery,
+    // enqueue historical sessions or match a reassigned transponder.
+    await db(
+      `WITH patched AS (
+      UPDATE cadology.activity a SET chip_code=i.code, board_name=i.label
+      FROM jsonb_to_recordset($1::jsonb) i(sid bigint,code text,label text,hash text)
+      WHERE a.rink_id=$2 AND a.speedhive_id=i.sid AND a.skater_hash=i.hash
+      AND a.chip_code IS NULL AND i.code IS NOT NULL
+      AND NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=i.hash)
+    ) UPDATE cadology.sync_state SET repair_offset=$4 WHERE rink_id=$2 AND year=$3`,
+      [JSON.stringify([...rows.values()]), rink.id, year, done ? null : next],
+    );
+    return { through, done, size: page.activities.length };
+  }
   await db(
     `WITH input AS (
- SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,label text,hash text,started timestamptz,ended timestamptz)
+ SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,code text,label text,hash text,started timestamptz,ended timestamptz)
  ), saved AS (
- INSERT INTO cadology.activity AS a(speedhive_id,rink_id,board_name,skater_hash,started_at,ended_at,track_length_m,status,due,seen_at)
- SELECT sid,$2,label,hash,started,ended,$3,case when hash='' then 'hidden' else 'pending' end,
+ INSERT INTO cadology.activity AS a(speedhive_id,rink_id,chip_code,board_name,skater_hash,started_at,ended_at,track_length_m,status,due,seen_at)
+ SELECT sid,$2,code,label,hash,started,ended,$3,case when hash='' then 'hidden' else 'pending' end,
  greatest($4::timestamptz,coalesce(ended,$4::timestamptz)+interval '15 minutes'),$4 FROM input
  WHERE NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=hash)
- ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,board_name=excluded.board_name,
+ ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,chip_code=excluded.chip_code,board_name=excluded.board_name,
  started_at=excluded.started_at, ended_at=excluded.ended_at,skater_hash=excluded.skater_hash,
  status=case when excluded.skater_hash='' or a.due='infinity' then 'hidden'
  when (a.started_at,a.ended_at,a.skater_hash) is distinct from (excluded.started_at,excluded.ended_at,excluded.skater_hash)
@@ -98,6 +132,7 @@ async function discover(
  INSERT INTO cadology.sync_state AS s(rink_id,year,page_offset,last_count,covered_from,last_sync,last_success,complete,cycle_start)
  VALUES($2,$5,$6,$7,$8,$4,$4,$9,$4)
  ON CONFLICT(rink_id,year) DO UPDATE SET last_sync=$4,last_success=$4,
+ repair_offset=CASE WHEN s.repair_offset=0 AND $10=0 THEN nullif($6,0) ELSE s.repair_offset END,
  covered_from=CASE WHEN $11 THEN least(s.covered_from,$8::date) ELSE s.covered_from END,
  complete=s.complete OR ($9 AND $11),
  page_offset=case when NOT $11 THEN s.page_offset
@@ -223,7 +258,22 @@ export async function run({
     errors = 0;
   const deadline = Date.now() + 480000;
   let failureStreak = 0;
-  let deniedDetail = false;
+  let denials = control.consecutive_denials;
+  let denied = 0,
+    incomplete = 0,
+    throttled = false;
+  const listPath = (location: number, year: number, offset: number) =>
+    `/locations/${location}/activities?year=${year}&count=100&offset=${offset}&order=desc`;
+  // Always allow the live head. Reserve a full page before moving any
+  // historical cursor, including during nightly reconciliation.
+  async function room() {
+    const [row] =
+      await db(`SELECT count(*)::int AS queued FROM cadology.activity
+      WHERE status IN ('pending','retry')`);
+    if (row.queued <= 400) return true;
+    throttled = true;
+    return false;
+  }
   if (control.blocked) throw Error('Provider paused: manual review required');
   const stop = new Error('Budget exhausted or paused');
   async function request(path: string) {
@@ -241,17 +291,13 @@ export async function run({
     } catch (e) {
       errors++;
       const status = e instanceof UpstreamError ? e.status : 0;
-      // Never retry denied sessions. Stop on a second denial or any provider-wide signal.
       if (
         status === 401 &&
         path.startsWith('/training/activities/') &&
-        !deniedDetail &&
         e instanceof UpstreamError &&
         !e.pause
-      ) {
-        deniedDetail = true;
+      )
         throw e;
-      }
       if (status === 404) throw e;
       if ([401, 403, 429, 503].includes(status) || ++failureStreak >= 3) {
         await db(
@@ -285,22 +331,20 @@ export async function run({
       const years = [year];
       if (backfill || today.slice(5, 7) < '07') years.push(year - 1);
       if (backfill && today.slice(5, 7) < '07') years.push(year - 2);
+      const repairs = await db(
+        `SELECT year,repair_offset FROM cadology.sync_state
+        WHERE rink_id=$1 AND repair_offset IS NOT NULL ORDER BY year DESC`,
+        [rink.id],
+      );
       for (const y of years) {
+        if (y !== year && !(await room())) continue;
         const list = async (offset: number, checkpoint = true) =>
           discover(
             db,
             rink,
             y,
             offset,
-            await request(
-              '/locations/' +
-                rink.speedhive_id +
-                '/activities?year=' +
-                y +
-                '&count=100&offset=' +
-                offset +
-                '&order=desc',
-            ),
+            await request(listPath(rink.speedhive_id, y, offset)),
             now,
             checkpoint,
           );
@@ -325,6 +369,7 @@ export async function run({
             ? Date.parse(previous.last_success) - 900000
             : 0;
           while (
+            y === year &&
             previous &&
             !batch.done &&
             batch.through >= cutoff &&
@@ -333,7 +378,12 @@ export async function run({
             offset += Math.max(1, batch.size - 10);
             batch = await list(offset, false);
           }
-          if (previous && !batch.done && batch.through >= cutoff) {
+          if (
+            y === year &&
+            previous &&
+            !batch.done &&
+            batch.through >= cutoff
+          ) {
             await db(
               'UPDATE cadology.sync_state SET complete=false,covered_from=NULL,page_offset=0 WHERE rink_id=$1 AND year=$2',
               [rink.id, y],
@@ -341,14 +391,43 @@ export async function run({
           }
         }
         const checkpoint = await state();
-        if (checkpoint.page_offset && (backfill || reconcile)) {
+        if (
+          checkpoint.page_offset &&
+          (backfill || reconcile) &&
+          (await room())
+        ) {
           const offset = checkpoint.page_offset;
           await list(offset);
         }
       }
+      // At most one extra list page per rink and run, within the shared budget.
+      for (const repair of repairs) {
+        const [state] = await db(
+          `SELECT repair_offset, EXISTS(
+          SELECT FROM cadology.activity a WHERE a.rink_id=$1 AND a.chip_code IS NULL
+          AND a.skater_hash<>'' AND extract(year FROM a.started_at AT TIME ZONE $3)=$2
+          AND NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=a.skater_hash)
+        ) AS missing FROM cadology.sync_state WHERE rink_id=$1 AND year=$2`,
+          [rink.id, repair.year, rink.timezone],
+        );
+        if (state.repair_offset == null) continue;
+        if (!state.missing) {
+          await db(
+            'UPDATE cadology.sync_state SET repair_offset=NULL WHERE rink_id=$1 AND year=$2',
+            [rink.id, repair.year],
+          );
+          continue;
+        }
+        const offset = state.repair_offset;
+        const page = await request(
+          listPath(rink.speedhive_id, repair.year, offset),
+        );
+        await discover(db, rink, repair.year, offset, page, now, false, true);
+        break;
+      }
     }
     const rows = await db(
-      `SELECT a.* FROM cadology.activity a JOIN cadology.rink r ON r.id=a.rink_id
+      `SELECT a.id,a.speedhive_id,a.started_at,a.attempts,a.track_length_m FROM cadology.activity a JOIN cadology.rink r ON r.id=a.rink_id
  WHERE r.enabled AND (a.status IN ('pending','retry') OR ($3 AND status='complete' AND
  a.started_at>=$1::timestamptz-interval '2 days' AND a.synced_at<$1::timestamptz-interval '12 hours')) AND a.due<=$1 AND NOT EXISTS
  (SELECT FROM cadology.exclusion e WHERE e.skater_hash=a.skater_hash)
@@ -357,20 +436,35 @@ export async function run({
     );
     for (const a of rows) {
       let m;
+      let received = false;
       try {
         const data = await request(
           '/training/activities/' + a.speedhive_id + '/sessions',
         );
+        received = true;
         m = measurements(data, new Date(a.started_at));
       } catch (e) {
         if (e === stop || String(e).includes('Provider paused')) throw e;
         if (e instanceof UpstreamError && e.status === 401) {
-          await db(
-            "UPDATE cadology.activity SET status='hidden',due='infinity' WHERE id=$1",
+          denied++;
+          const [state] = await db(
+            `WITH withheld AS (
+            UPDATE cadology.activity SET status='hidden',due='infinity' WHERE id=$1
+          ) UPDATE cadology.control SET consecutive_denials=consecutive_denials+1,
+            resume_at=CASE WHEN consecutive_denials>=4 THEN now()+interval '30 minutes' ELSE resume_at END
+            RETURNING consecutive_denials`,
             [a.id],
           );
-          console.warn('Skipped one unauthorized session response (401)');
+          denials = state.consecutive_denials;
+          if (denials >= 5)
+            throw Error(
+              'Provider paused: consecutive 401 (sessions), cooldown',
+            );
           continue;
+        }
+        if (received) {
+          incomplete++;
+          errors++;
         }
         const status =
           e instanceof UpstreamError && e.status === 404
@@ -384,10 +478,19 @@ export async function run({
         );
         continue;
       }
+      if (denials) {
+        await db('UPDATE cadology.control SET consecutive_denials=0');
+        denials = 0;
+      }
       await save(db, a.id, m, a.track_length_m);
     }
   } catch (e) {
     if (e !== stop) throw e;
   }
-  return { requests: used, errors };
+  const [counts] = await db(`SELECT
+    count(*) FILTER(WHERE status IN ('pending','retry'))::int queued,
+    count(*) FILTER(WHERE status='failed')::int failed,
+    count(*) FILTER(WHERE chip_code IS NULL AND skater_hash<>'' AND status<>'hidden')::int AS missing_codes
+    FROM cadology.activity`);
+  return { requests: used, errors, denied, incomplete, throttled, ...counts };
 }

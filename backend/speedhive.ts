@@ -34,7 +34,14 @@ export function measurements(result: any, start: Date): Measurements {
       m.statuses.push(lap.status == null ? null : String(lap.status));
     }
   }
-  if (count > 0 && !m.numbers.length) throw Error('Incomplete measurements');
+  if (
+    m.numbers.length !== count ||
+    (m.training_ms !== null && m.training_ms > 2147483647) ||
+    m.numbers.some((n) => n === null || n < 0 || n > 2147483647) ||
+    m.offsets_ms.some((n) => n === null) ||
+    m.durations_ms.some((n) => n === null || n <= 0 || n > 2147483647)
+  )
+    throw Error('Incomplete measurements');
   return m;
 }
 export class UpstreamError extends Error {

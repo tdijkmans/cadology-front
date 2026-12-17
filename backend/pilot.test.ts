@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { run, recalculate, boardName } from './jobs/sync.ts';
-import { UpstreamError } from './speedhive.ts';
+import { UpstreamError, measurements } from './speedhive.ts';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { identify, type Query } from './db.ts';
 
@@ -23,7 +23,11 @@ const items = [
   ride(2, 'A', '2026-12-13T23:10Z'),
   ride(1, 'B', '2026-12-13T22:59Z'),
 ];
-const list = (activities = items) => ({
+const list = (
+  activities: (ReturnType<typeof ride> & {
+    chipLabel?: string | null;
+  })[] = items,
+) => ({
   activities,
   location: { id: 2822, trackLength: 400 },
   activityCount: activities.length,
@@ -40,7 +44,9 @@ async function get(path: string) {
           nr: i + 1,
           duration: path.includes('/3/') ? '32.001' : '34.500',
           status: 'OK',
-          dateTimeStart: '2026-12-17T10:00Z',
+          dateTimeStart: path.includes('/99')
+            ? '2026-03-29T22:00Z'
+            : '2026-12-17T10:00Z',
         })),
       },
     ],
@@ -63,12 +69,18 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     new URL('../database/migrations/002_board_names.sql', import.meta.url),
     'utf8',
   );
+  const integrity = readFileSync(
+    new URL('../database/migrations/003_import_integrity.sql', import.meta.url),
+    'utf8',
+  );
   await pg.exec(
     'CREATE ROLE cadology_reader;CREATE ROLE cadology_sync;BEGIN;' +
       bootstrap +
       sql +
       names +
+      integrity +
       names +
+      integrity +
       'COMMIT;',
   );
   await t.test(
@@ -107,11 +119,11 @@ test('Haarlem PostgreSQL pilot', async (t) => {
   await t.test(
     'board labels refresh on discovery without refetching laps',
     async () => {
-      assert.equal(boardName('AA-12345', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('AA-12345', 'AA-12345'), null);
       assert.equal(boardName('🚲 aa 12345 🚲', 'AA-12345'), '🚲 aa 12345 🚲');
-      assert.equal(boardName('  ', 'AA-12345'), 'AA-12345');
+      assert.equal(boardName('  ', 'AA-12345'), null);
       assert.equal(boardName('BB-54321', 'AA-12345'), 'BB-54321');
-      assert.equal(boardName(undefined, ' AA-12345 '), 'AA-12345');
+      assert.equal(boardName(undefined, ' AA-12345 '), null);
       assert.equal(boardName('❄️Komeet🚀', 'AA-12345'), '❄️Komeet🚀');
       const chosen = 'e\u0301  IJSSS ' + '🚀'.repeat(70);
       assert.equal(boardName('  ' + chosen + '  ', 'AA-12345'), chosen);
@@ -154,6 +166,13 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         };
         const first = await refresh('  ❄️Komeet🚀  ');
         assert.equal(first.me.name, '❄️Komeet🚀');
+        assert.deepEqual(
+          await db(
+            'SELECT chip_code,board_name FROM cadology.activity WHERE speedhive_id=4',
+          ),
+          [{ chip_code: 'A', board_name: '❄️Komeet🚀' }],
+        );
+        assert.equal(JSON.stringify(first).includes('chip_code'), false);
         assert.equal(
           first.rows.filter((r: any) => r.name === '❄️Komeet🚀').length,
           2,
@@ -161,6 +180,12 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         assert.equal(first.rows.filter((r: any) => r.name === 'C').length, 1);
         assert.equal((await refresh('Schaatser')).me.name, 'Schaatser');
         assert.equal((await refresh(null)).me.name, 'A');
+        assert.deepEqual(
+          await db(
+            'SELECT chip_code,board_name FROM cadology.activity WHERE speedhive_id=4',
+          ),
+          [{ chip_code: 'A', board_name: null }],
+        );
         assert.equal((await refresh('Terug')).me.name, 'Terug');
         await db(
           "update cadology.activity set status='hidden' where speedhive_id=4",
@@ -173,6 +198,157 @@ test('Haarlem PostgreSQL pilot', async (t) => {
           ).length,
           0,
         );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'repair beyond first page with no discovery, new details or identity guessing',
+    async () => {
+      await db('BEGIN');
+      try {
+        await db(
+          'update cadology.activity set chip_code=null where speedhive_id in (1,2)',
+        );
+        await db('update cadology.sync_state set repair_offset=0');
+        await db('SET ROLE cadology_sync');
+        const page = async (path: string) => {
+          assert.ok(path.startsWith('/locations/'));
+          const offset = Number(
+            new URL(path, 'https://example.org').searchParams.get('offset'),
+          );
+          const head = items.slice(0, 3);
+          return {
+            ...list(
+              offset === 0
+                ? head
+                : [
+                    { ...items[3], chipLabel: 'Test' },
+                    { ...items[4], chipCode: 'Other' },
+                    ride(99, 'Q', '2026-01-01T10:00Z'),
+                  ],
+            ),
+            activityCount: 10,
+          };
+        };
+        assert.equal((await run({ ...options, get: page })).requests, 2);
+        assert.deepEqual(
+          await db(
+            'select chip_code,board_name from cadology.activity where speedhive_id=2',
+          ),
+          [{ chip_code: 'A', board_name: 'Test' }],
+        );
+        assert.equal(
+          (
+            await db(
+              'select chip_code from cadology.activity where speedhive_id=1',
+            )
+          )[0].chip_code,
+          null,
+        );
+        assert.equal((await db('select * from cadology.activity')).length, 5);
+        assert.deepEqual(
+          await db('select page_offset,repair_offset from cadology.sync_state'),
+          [{ page_offset: 1, repair_offset: 2 }],
+        );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'incomplete lap sets never publish and retry without replacing old measurements',
+    async () => {
+      const bad = await get('/5/');
+      assert.ok('stats' in bad);
+      bad.stats.lapCount = 50;
+      assert.throws(() => measurements(bad, now), /Incomplete/);
+      bad.stats.lapCount = 4;
+      bad.sessions[0].laps[0].duration = 'invalid';
+      assert.throws(() => measurements(bad, now), /Incomplete/);
+      await db('BEGIN');
+      try {
+        await db(
+          "update cadology.activity set status='pending' where speedhive_id=5",
+        );
+        const source = async (path: string) =>
+          path.includes('/5/') ? bad : get(path);
+        for (let i = 1; i <= 4; i++) {
+          await db('update cadology.activity set due=$1 where speedhive_id=5', [
+            now.toISOString(),
+          ]);
+          assert.equal((await run({ ...options, get: source })).incomplete, 1);
+          assert.equal(
+            (
+              await db(
+                'select status from cadology.activity where speedhive_id=5',
+              )
+            )[0].status,
+            i === 4 ? 'failed' : 'retry',
+          );
+        }
+        assert.equal((await db('select * from cadology.published')).length, 4);
+        assert.equal(
+          (await db('select * from cadology.activity_measurements')).length,
+          5,
+        );
+        await db(
+          "update cadology.activity set status='retry',due=$1 where speedhive_id=5",
+          [now.toISOString()],
+        );
+        await run(options);
+        assert.equal((await db('select * from cadology.published')).length, 5);
+        await db('update cadology.activity_measurements set source_count=99');
+        await pg.exec(integrity);
+        assert.equal(
+          (await db("select * from cadology.activity where status='retry'"))
+            .length,
+          5,
+        );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'backpressure keeps history cursor and drains work before resuming',
+    async () => {
+      await db('BEGIN');
+      try {
+        await db(
+          `insert into cadology.activity(speedhive_id,rink_id,skater_hash,started_at,track_length_m,status,due)
+        select n,2822,'test', '2026-12-01',400,'pending',$1 from generate_series(500,905) n`,
+          [now.toISOString()],
+        );
+        await db(
+          'update cadology.sync_state set page_offset=90,complete=false',
+        );
+        const calls: string[] = [];
+        const source = async (path: string) => {
+          calls.push(path);
+          if (!path.startsWith('/locations/')) return get(path);
+          if (path.includes('year=2025')) return list([]);
+          return { ...list(), activityCount: 200 };
+        };
+        const result = await run({
+          ...options,
+          get: source,
+          limit: 8,
+          backfill: true,
+        });
+        assert.equal(result.throttled, true);
+        assert.equal(
+          calls.filter((p) => p.startsWith('/locations/')).length,
+          1,
+        );
+        assert.equal(
+          (await db('select page_offset from cadology.sync_state'))[0]
+            .page_offset,
+          90,
+        );
+        await run({ ...options, get: source, limit: 6, backfill: true });
+        assert.ok(calls.some((p) => p.includes('offset=90')));
       } finally {
         await db('ROLLBACK');
       }
@@ -298,6 +474,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       await db('RESET ROLE');
       await db('SET ROLE cadology_reader');
       await assert.rejects(db('select * from cadology.activity_measurements'));
+      await assert.rejects(db('select chip_code from cadology.activity'));
       const result = (await leaderboard(
         db,
         { date: '2026-12-17', period: 'day', page: 2, mine: 'B' },
@@ -321,47 +498,92 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     },
   );
   await t.test(
-    'isolate one denied detail, stop on repeated or list denial',
+    'separate session denials, consecutive cooldown across runs and hard stops',
     async () => {
       await db('BEGIN');
       try {
-        await db('DELETE FROM cadology.exclusion');
-        await db("UPDATE cadology.activity SET status='hidden'");
-        const entries = items.slice(0, 3);
+        await db("update cadology.activity set status='hidden'");
+        const entries = Array.from({ length: 10 }, (_, i) =>
+          ride(1000 + i, 'T' + i, '2026-12-17T09:00Z'),
+        );
+        let n = 0;
         const source = async (path: string) => {
           if (path.startsWith('/locations/')) return list(entries);
-          if (path.includes('/4/')) throw new UpstreamError(401, null);
-          return get(path);
-        };
-        await db('UPDATE cadology.activity SET due=$1', [now.toISOString()]);
-        const partial = await run({ ...options, get: source });
-        assert.equal(partial.errors, 1);
-        assert.equal(partial.requests, 4);
-        assert.equal((await run({ ...options, get: source })).requests, 1);
-        assert.equal(
-          (await db("select * from cadology.activity where status='complete'"))
-            .length,
-          2,
-        );
-        await db(
-          "UPDATE cadology.activity SET status='pending' WHERE speedhive_id in (5,3)",
-        );
-        const denied = async (): Promise<never> => {
+          n++;
+          if (n === 2 || n === 4 || n === 10) return get(path);
           throw new UpstreamError(401, null);
         };
+        const first = await run({ ...options, get: source, limit: 7 });
+        assert.equal(first.denied, 4);
+        assert.equal(
+          (await db('select consecutive_denials from cadology.control'))[0]
+            .consecutive_denials,
+          2,
+        );
+        await assert.rejects(
+          run({ ...options, get: source }),
+          /consecutive 401/,
+        );
+        assert.equal(n, 9);
+        assert.equal((await run({ ...options, get: source })).requests, 0);
+        assert.equal(
+          (await db('select blocked from cadology.control'))[0].blocked,
+          false,
+        );
+        await db('update cadology.control set resume_at=null');
+        await run({ ...options, get: source });
+        assert.equal(n, 10);
+        assert.equal(
+          (await db('select consecutive_denials from cadology.control'))[0]
+            .consecutive_denials,
+          0,
+        );
         await assert.rejects(
           run({
             ...options,
-            get: async (path) =>
-              path.startsWith('/locations/') ? list(entries) : denied(),
+            get: async () => {
+              throw new UpstreamError(401, null);
+            },
           }),
-          /401 .*sessions/,
+          /401 .*list/,
         );
         await assert.rejects(run(options), /manual review/);
-        await db('UPDATE cadology.control SET blocked=false,resume_at=null');
-        await assert.rejects(run({ ...options, get: denied }), /401 .*list/);
       } finally {
         await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'explicit access restrictions still stop the entire importer',
+    async () => {
+      for (const [status, after] of [
+        [401, '120'],
+        [403, null],
+      ] as const) {
+        await db('BEGIN');
+        try {
+          await db(
+            "update cadology.activity set status='pending',due=$1 where speedhive_id=100",
+            [now.toISOString()],
+          );
+          await assert.rejects(
+            run({
+              ...options,
+              get: async (path) => {
+                if (path.startsWith('/locations/'))
+                  return list([ride(100, 'N0', '2026-12-17T09:00Z')]);
+                throw new UpstreamError(status, after);
+              },
+            }),
+            /Provider paused/,
+          );
+          assert.equal(
+            (await db('select blocked from cadology.control'))[0].blocked,
+            true,
+          );
+        } finally {
+          await db('ROLLBACK');
+        }
       }
     },
   );
