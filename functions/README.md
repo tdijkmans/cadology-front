@@ -59,6 +59,10 @@ GET /standings?rinkId=2822&period=week&metric=laps or POST /standings with JSON 
 - members accepts up to 50 codes and filters before ranking. mine flags the selected transponder. page starts at 1 with 50 rows. Tied scores share a rank. The response includes the selected rider and targets even if they fall outside the page.
 - partial flags a missing discovery window, pending or failed records, or stale current data. Times use the rink timezone. Activity start determines the day, even across midnight. A complete window is an estimate based on upstream ordering and availability.
 
+## Board names
+
+Migration 002 adds the MYLAPS chipLabel to the activity import. Discovery refreshes names even for processed activities. Existing records gain names when their page is next seen by scheduled discovery, reconciliation or backfill. No per-rider calls are made. Standings use the latest observed activity by start time per rink and transponder across all periods. A missing label, a code fallback or a latest activity without complete status yields a null name. Labels are public in standings, can identify people and are not unique or verified. Exclusion removes the labels with the activities. Review the privacy notice and reuse permissions before publication.
+
 ## Database-managed pseudonyms
 
 Migration 000 creates one random 32-byte HMAC key in cadology_private.identity_key via pgcrypto. The API and importer pass SHA-256 fingerprints of normalised codes as parameters to cadology_private.identify. Neither login can read the key table. The function can match known inputs, so restrict both logins and treat pseudonyms as personal data. A database owner or someone with a complete backup can access the key.

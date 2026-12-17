@@ -10,10 +10,18 @@ interface Rider {
   score: number;
   mine: boolean;
   member: number | null;
-  name: string;
+  name: string | null;
   laps: number;
   metres: number;
 }
+export function riderName(name: string | null, local?: string) {
+  // Older API deployments returned a shortened hash as the name.
+  return (
+    (name && !/^Rijder [A-F0-9]{8}$/i.test(name) ? name : local?.trim()) ||
+    'Geen bordnaam'
+  );
+}
+
 interface Point {
   day: string;
   rank: number;
@@ -214,7 +222,7 @@ export class Standings {
     const chip = this.store
       .chips()
       .find((c) => c.code === this.members()[(r.member ?? 0) - 1]);
-    return chip?.name || r.name;
+    return riderName(r.name, r.mine ? this.store.active()?.name : chip?.name);
   }
   reset() {
     this.page.set(1);

@@ -166,14 +166,14 @@
   <section class="rank-list">
     <h2>{{ b.participants }} deelnemers</h2>
     <small
-      >Elke transponder telt apart. Gelijke prestaties delen een plek.</small
+      >Bordnamen komen van MYLAPS. Elke transponder telt apart. Gelijke prestaties delen een plek.</small
     >
     @if (b.rows.length) {
       <table>
         <thead>
           <tr>
             <th>Plek</th>
-            <th>Rijder</th>
+            <th>Bordnaam</th>
             <th>Prestatie</th>
           </tr>
         </thead>
@@ -182,7 +182,7 @@
             <tr [class.chosen]="r.mine" [attr.id]="r.mine ? 'my-rank' : null">
               <td>{{ r.rank }}</td>
               <td>
-                {{ name(r) }}
+                <bdi>{{ name(r) }}</bdi>
                 @if (r.mine) {
                   <strong> · Jij</strong>
                 }

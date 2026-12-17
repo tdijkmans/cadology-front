@@ -20,6 +20,26 @@ type Options = {
 const localDay = (now: Date, timezone: string) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(now);
 
+export function boardName(value: unknown, code: string): string | null {
+  if (!code || typeof value !== 'string') return null;
+  const label = value
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
+    .trim();
+  if (!label || label.length > 128) return null;
+  const compact = (s: string) =>
+    s
+      .normalize('NFKC')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+  const chip = compact(code);
+  const text = compact(label);
+  if (!chip || text === chip || (chip.length >= 5 && text.includes(chip)))
+    return null;
+  if (/^[A-Z]{2}[-_ ]?\d{5,}$/i.test(label)) return null;
+  return label;
+}
+
 async function discover(
   db: Query,
   rink: Record<string, any>,
@@ -60,6 +80,7 @@ async function discover(
     const code = a.chipCode?.trim();
     rows.set(a.id, {
       sid: a.id,
+      label: boardName(a.chipLabel, code ?? ''),
       hash: code ? hashes[index] : '',
       started: a.startTime,
       ended: end,
@@ -72,13 +93,13 @@ async function discover(
   const next = done ? 0 : offset + Math.max(1, page.activities.length - 10);
   await db(
     `WITH input AS (
- SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,hash text,started timestamptz,ended timestamptz)
+ SELECT * FROM jsonb_to_recordset($1::jsonb) i(sid bigint,label text,hash text,started timestamptz,ended timestamptz)
  ), saved AS (
- INSERT INTO cadology.activity AS a(speedhive_id,rink_id,skater_hash,started_at,ended_at,track_length_m,status,due,seen_at)
- SELECT sid,$2,hash,started,ended,$3,case when hash='' then 'hidden' else 'pending' end,
+ INSERT INTO cadology.activity AS a(speedhive_id,rink_id,board_name,skater_hash,started_at,ended_at,track_length_m,status,due,seen_at)
+ SELECT sid,$2,label,hash,started,ended,$3,case when hash='' then 'hidden' else 'pending' end,
  greatest($4::timestamptz,coalesce(ended,$4::timestamptz)+interval '15 minutes'),$4 FROM input
  WHERE NOT EXISTS (SELECT FROM cadology.exclusion e WHERE e.skater_hash=hash)
- ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,
+ ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,board_name=excluded.board_name,
  started_at=excluded.started_at, ended_at=excluded.ended_at,skater_hash=excluded.skater_hash,
  status=case when excluded.skater_hash='' or a.due='infinity' then 'hidden'
  when (a.started_at,a.ended_at,a.skater_hash) is distinct from (excluded.started_at,excluded.ended_at,excluded.skater_hash)
