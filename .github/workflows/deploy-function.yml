@@ -15,6 +15,7 @@ on:
       - 'database/**'
       - 'shared/**'
       - 'backend/**'
+      - '.github/workflows/deploy-function.yml'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,17 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: cadology_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cadology_test"
+          --health-interval 2s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -32,6 +44,12 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Check migrations and repeat deployment on temporary PostgreSQL
+        env:
+          MIGRATION_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cadology_test
+        run: |
+          bash database/migrate.sh
+          bash database/migrate.sh
       - run: npm ci --ignore-scripts --prefix backend
       - run: cd backend && npm run check && npm test && npm run build
       - run: npm ci && npm run lint && npm test -- --watch=false && npm run build
@@ -58,9 +76,7 @@ jobs:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
         run: |
           if [ -n "$MIGRATION_DATABASE_URL" ]; then
-            for file in database/migrations/*.sql; do
-              PGDATABASE="$MIGRATION_DATABASE_URL" psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$file"
-            done
+            bash database/migrate.sh
           fi
       - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
         with:
