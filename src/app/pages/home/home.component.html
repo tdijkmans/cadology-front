@@ -1,22 +1,25 @@
 <div class="cad">
   <header>
-    <button class="brand" (click)="go(0)">
-      <svg viewBox="0 0 42 32" width="38" aria-hidden="true">
-        <g
+    <a class="brand" routerLink="/">Mijn <strong>IJstijden</strong></a>
+    @if (s.active(); as chip) {
+      <a
+        class="chip"
+        routerLink="/profiel"
+        [attr.aria-label]="'Profiel van ' + (chip.name || chip.code)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
           fill="none"
           stroke="currentColor"
-          stroke-width="4"
-          transform="skewX(-19)"
+          stroke-width="1.8"
+          aria-hidden="true"
         >
-          <rect x="11" y="4" width="31" height="24" rx="12" />
-          <path d="M37 11H24a5 5 0 0 0 0 10h10" />
-        </g></svg
-      >Cadology
-    </button>
-    @if (s.active(); as chip) {
-      <button class="chip" (click)="go(5)">
-        <i></i>{{ chip.name || chip.code }} <span>⌄</span>
-      </button>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 7 0 0 1 16 0" />
+        </svg>
+        <span>{{ chip.name || chip.code }}</span>
+      </a>
     }
   </header>
 
@@ -26,106 +29,103 @@
         Opslaan op dit apparaat mislukt. Controleer je browseropslag.
       </p>
     }
-    @if (!s.code() || page() === 5) {
+    @if (page() === "klassement") {
       @if (!s.code()) {
-        <section class="hero intro">
-          <div class="eyebrow">Mijn ijstijden</div>
-          <h1>Elke ronde<br />vertelt iets.</h1>
-          <p>
-            Bekijk je tempo, vind je beste reeksen en volg je ontwikkeling op
-            het ijs.
-          </p>
-          <svg viewBox="0 0 360 112" aria-hidden="true">
-            <path
-              d="M0 85 12 70 22 80 37 36 51 46 63 42 79 48 93 45 100 48 121 18 142 30 157 28 174 40 192 44 206 20 215 27 231 17 251 27 268 53 280 60 290 49 303 72 319 51 334 68 360 70"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-            />
-            <circle cx="231" cy="17" r="6" fill="currentColor" />
-          </svg>
-        </section>
-      } @else {
-        <h1>Mijn profiel</h1>
-        <section>
-          <h2>Transponders</h2>
-          @for (c of s.chips(); track c.code) {
-            <div class="device">
-              <button class="row wide" (click)="switch(c.code)">
-                <b>{{ c.name || c.code }}</b><span class="tag">{{
-                  s.code() === c.code ? "Actief" : "Kiezen"
-                }}</span>
-              </button>
-              <small>{{ c.code }}</small>
-              <div class="row">
-                <input
-                  aria-label="Naam transponder"
-                  placeholder="Naam"
-                  maxlength="24"
-                  [value]="c.name"
-                  (change)="s.rename(c.code, $any($event.target).value)"
-                />
-                @if (removing === c.code) {
-                  <button class="link danger" (click)="remove(c.code)">
-                    Bevestig</button
-                  ><button class="link" (click)="removing = ''">
-                    Annuleer
-                  </button>
-                } @else {
-                  <button class="link danger" (click)="removing = c.code">
-                    Verwijder
-                  </button>
-                }
-              </div>
-            </div>
-          }
-          <small
-            >Verwijderen wist alleen de koppeling. Je notities en beoordelingen
-            blijven op dit apparaat.</small
-          >
-        </section>
+        <a class="more" routerLink="/">← Mijn trainingen</a>
       }
-      <section>
-        <h2>
-          {{ s.code() ? "Transponder toevoegen" : "Koppel je transponder" }}
-        </h2>
-        <form (ngSubmit)="add()">
-          <label
-            >Transpondercode<input
-              required
-              maxlength="64"
-              name="chip"
-              [(ngModel)]="chip"
-              autocapitalize="characters"
-              placeholder="Bijv. AB-12345"
-          /></label>
-          <label
-            >Naam (optioneel)<input
-              maxlength="24"
-              name="name"
-              [(ngModel)]="name"
-              placeholder="Bijv. Mijn schaatsen"
-          /></label>
-          @if (s.invalid()) {
-            <p role="alert">{{ s.invalid() }}</p>
-          }
-          <button class="primary wide">Trainingen ophalen →</button>
-        </form>
-        <small
-          >Je code gaat naar de Cadology API om je MYLAPS-trainingen op te
-          halen. Je profiel en notities blijven in deze browser.</small
-        >
-      </section>
-      @if (s.legacyNotes.length) {
-        <section>
-          <h2>Eerdere losse notities</h2>
-          @for (n of s.legacyNotes; track $index) {
-            <p>{{ n }}</p>
-          }
-        </section>
-      }
-    } @else if (page() === 4) {
       <cad-standings />
+    } @else if (!s.code() || page() === "profiel") {
+      <div [class.welcome]="!s.code()">
+        <div>
+          @if (s.code()) {
+            <h1>Mijn profiel</h1>
+            <section>
+              <h2>Transponders</h2>
+              @for (c of s.chips(); track c.code) {
+                <div class="device">
+                  <button class="row wide" (click)="switch(c.code)">
+                    <b>{{ c.name || c.code }}</b><span class="tag">{{
+                      s.code() === c.code ? "Actief" : "Kiezen"
+                    }}</span>
+                  </button>
+                  <small>{{ c.code }}</small>
+                  <div class="row">
+                    <input
+                      aria-label="Naam transponder"
+                      placeholder="Naam"
+                      maxlength="24"
+                      [value]="c.name"
+                      (change)="s.rename(c.code, $any($event.target).value)"
+                    />
+                    @if (removing === c.code) {
+                      <button class="link danger" (click)="remove(c.code)">
+                        Bevestig</button
+                      ><button class="link" (click)="removing = ''">
+                        Annuleer
+                      </button>
+                    } @else {
+                      <button class="link danger" (click)="removing = c.code">
+                        Verwijder
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+              <small
+                >Verwijderen wist alleen de koppeling. Je notities en
+                beoordelingen blijven op dit apparaat.</small
+              >
+            </section>
+          }
+          <section>
+            @if (s.code()) {
+              <h2>Transponder toevoegen</h2>
+            } @else {
+              <h1>Mijn trainingen</h1>
+              <p>
+                Vul je MYLAPS-transpondercode in om je rondetijden te bekijken.
+              </p>
+            }
+            <form (ngSubmit)="add()">
+              <label
+                >Transpondercode<input
+                  required
+                  maxlength="64"
+                  name="chip"
+                  [(ngModel)]="chip"
+                  autocapitalize="characters"
+                  placeholder="Bijv. AB-12345"
+              /></label>
+              <label
+                >Naam (optioneel)<input
+                  maxlength="24"
+                  name="name"
+                  [(ngModel)]="name"
+                  placeholder="Bijv. Mijn schaatsen"
+              /></label>
+              @if (s.invalid()) {
+                <p role="alert">{{ s.invalid() }}</p>
+              }
+              <button class="primary wide">Trainingen ophalen →</button>
+            </form>
+            <small
+              >Met je code halen we je trainingen bij MYLAPS op. Je profiel en
+              notities blijven in deze browser.</small
+            >
+          </section>
+          @if (s.code() && s.legacyNotes.length) {
+            <section>
+              <h2>Eerdere losse notities</h2>
+              @for (n of s.legacyNotes; track $index) {
+                <p>{{ n }}</p>
+              }
+            </section>
+          }
+        </div>
+        @if (!s.code()) {
+          <cad-standings [compact]="true" />
+        }
+      </div>
     } @else {
       @if (s.busy()) {
         <div class="loading" role="status">Trainingen ophalen…</div>
@@ -139,297 +139,384 @@
           </div>
         }
       }
-      @if (!s.rows().length && !s.busy()) {
+      @if (!a() && !s.busy() && page() === "training") {
+        <section>
+          <h1>Training niet gevonden</h1>
+          <p>
+            Deze training staat niet bij de geladen trainingen van deze
+            transponder.
+          </p>
+          <a routerLink="/trainingen">Bekijk alle trainingen</a>
+        </section>
+      } @else if (!s.rows().length && !s.busy()) {
         <section>
           <h2>Geen trainingen geladen</h2>
           <p>Controleer je transpondercode of kies een andere transponder.</p>
-          <button class="primary" (click)="go(5)">Naar profiel</button>
+          <a routerLink="/profiel">Naar profiel</a>
           <button class="link" (click)="refresh()">Verversen</button>
         </section>
       }
       @if (a(); as ride) {
         @switch (page()) {
-          @case (0) {
-            <div class="row heading">
-              <h1>
-                {{ ride === s.rows()[0] ? "Laatste training" : "Training" }}
-              </h1>
-              <button class="link" [disabled]="s.busy()" (click)="refresh()">
-                ↻ Vernieuwen
-              </button>
-            </div>
-            <section class="hero">
-              <div class="eyebrow">{{ date(ride) }}</div>
-              <h2>{{ ride.location }}</h2>
-              <div class="distance">{{ km(ride) }} <span>km</span></div>
-              <div class="herorow">
-                <div>
-                  <b>{{ ride.lapCount }}</b>Rondes
-                </div>
-                <div>
-                  <b>{{ ride.totalTrainingTime || "–" }}</b>Duur
-                </div>
-                <div>
-                  <b>{{ ride.trackLength || "–" }} m</b>Baanlengte
-                </div>
-              </div>
-            </section>
-            <div class="metrics">
+          @case ("")
+          @case ("training") {
+            <div class="dashboard">
               <div>
-                Snelste ronde<b
-                  >{{ num(ride.bestLap.duration, 3) }} <em>s</em></b
-                >
-              </div>
-              <div>
-                Gem. snelheid<b
-                  >{{ num(ride.averageSpeed, 2) }} <em>km/u</em></b
-                >
-              </div>
-              <div>
-                Hoogste snelheid<b
-                  >{{
-                    valid(ride.bestLap.speed) ? num(ride.bestLap.speed, 2) : "–"
-                  }}
-                  <em>km/u</em></b
-                >
-              </div>
-              <div>
-                Mediaan<b>{{ num(ride.medianTime, 3) }} <em>s</em></b>
-              </div>
-            </div>
-            @if (!ride.trackLength) {
-              <p role="alert">
-                Baanlengte onbekend. Afstand en records zijn niet berekend.
-              </p>
-            }
-            @if (ride.laps.length) {
-              <section id="rondes">
-                <cad-lap-chart
-                  [activity]="ride"
-                  [(cursor)]="cursor"
-                  [range]="range()"
-                />
-                <div class="divider"></div>
-                <div class="row">
-                  <h3>Selectie</h3>
-                  @if (stats().fastest >= 0) {
-                    <button
-                      class="link"
-                      (click)="
-                        focusRange({
-                          start: stats().fastest,
-                          end: stats().fastest,
-                        })
-                      "
-                    >
-                      Snelste
-                    </button>
-                  }
+                <div class="row heading">
+                  <h1>
+                    {{ page() === "" ? "Laatste training" : "Training" }}
+                  </h1>
                   <button
                     class="link"
-                    (click)="first = 1; last = ride.laps.length; edit()"
+                    [disabled]="s.busy()"
+                    (click)="refresh()"
                   >
-                    Alle rondes
+                    ↻ Vernieuwen
                   </button>
                 </div>
-                <div class="pair">
-                  <label
-                    >Van ronde<input
-                      type="number"
-                      min="1"
-                      [max]="ride.laps.length"
-                      [(ngModel)]="first"
-                      (ngModelChange)="edit()"
-                  /></label>
-                  <label
-                    >Tot en met<input
-                      type="number"
-                      [min]="first"
-                      [max]="ride.laps.length"
-                      [(ngModel)]="last"
-                      (ngModelChange)="edit()"
-                  /></label>
-                </div>
-                <div class="row bounds">
-                  <button (click)="mark(true)">
-                    Start bij {{ cursor() + 1 }}
-                  </button>
-                  <button (click)="mark(false)">
-                    Einde bij {{ cursor() + 1 }}
-                  </button>
-                </div>
-                @if (validRange()) {
-                  <p class="summary">
-                    {{ last - first + 1 }}
-                    {{ first === last ? "ronde" : "rondes" }} ·
-                    {{
-                      ride.trackLength
-                        ? num(
-                            ((last - first + 1) * ride.trackLength) / 1000,
-                            2
-                          ) + " km"
-                        : "–"
-                    }}
-                    ·
-                    {{
-                      rangeStats().complete ? clock(rangeStats().total) : "–"
-                    }}
-                    <br />Gem.
-                    {{
-                      rangeStats().complete ? num(rangeStats().mean, 2) : "–"
-                    }}
-                    s per ronde
-                  </p>
-                } @else {
-                  <p role="alert">
-                    Kies een geldige reeks van 1 tot {{ ride.laps.length }}.
-                  </p>
-                }
-                <div class="row">
-                  <select aria-label="Bloktype" [(ngModel)]="label">
-                    @for (type of labels; track type) {
-                      <option>{{ type }}</option>
-                    }
-                  </select>
-                  <button
-                    class="primary"
-                    (click)="saveBlock()"
-                    [disabled]="!validRange()"
-                  >
-                    Blok opslaan
-                  </button>
-                </div>
-                @if (saved()) {
-                  <small role="status">{{ saved() }}</small>
-                }
-              </section>
-              <section>
-                <div class="row">
-                  <h2>Trainingsblokken</h2>
-                  @if (s.journal().blocks) {
-                    <button
-                      class="link"
-                      (click)="s.update({ blocks: undefined }); saved.set('')"
+                <section class="hero">
+                  <div class="eyebrow">{{ date(ride) }}</div>
+                  <h2>{{ ride.location }}</h2>
+                  <div class="distance">{{ km(ride) }} <span>km</span></div>
+                  <div class="herorow">
+                    <div>
+                      <b>{{ ride.lapCount }}</b>Rondes
+                    </div>
+                    <div>
+                      <b>{{ ride.totalTrainingTime || "–" }}</b>Duur
+                    </div>
+                    <div>
+                      <b>{{ ride.trackLength || "–" }} m</b>Baanlengte
+                    </div>
+                  </div>
+                </section>
+                <div class="metrics">
+                  <div>
+                    Snelste ronde<b
+                      >{{ num(ride.bestLap.duration, 3) }} <em>s</em></b
                     >
-                      Herstel indeling
-                    </button>
-                  }
+                  </div>
+                  <div>
+                    Gem. snelheid<b
+                      >{{ num(ride.averageSpeed, 2) }} <em>km/u</em></b
+                    >
+                  </div>
+                  <div>
+                    Hoogste snelheid<b
+                      >{{
+                        valid(ride.bestLap.speed)
+                          ? num(ride.bestLap.speed, 2)
+                          : "–"
+                      }}
+                      <em>km/u</em></b
+                    >
+                  </div>
+                  <div>
+                    Mediaan<b>{{ num(ride.medianTime, 3) }} <em>s</em></b>
+                  </div>
                 </div>
-                <small
-                  >Schatting op basis van rondetijd. Kies een blok om grenzen of
-                  type te wijzigen.</small
-                >
-                <details class="method">
-                  <summary>Hoe werkt de indeling?</summary>
-                  <small
-                    >Ten opzichte van de mediaan valt een ronde vanaf 65% langer
-                    onder pauze, boven 10% langer onder herstel en meer dan 6%
-                    korter onder interval. Eén snelle ronde heet versnelling.
-                    Rustige rondes aan het begin of einde heten in- of
-                    uitrijden. De overige rondes vormen duurblokken.</small
-                  >
-                </details>
-                <div class="strip">
-                  @for (b of blockRows(); track b.start) {
-                    <span
-                      [style.flex]="b.end - b.start + 1"
-                      [attr.data-kind]="b.label"
-                    ></span>
-                  }
-                </div>
-                <div class="scroll">
-                  @for (b of blockRows(); track b.start) {
-                    <button
-                      class="listrow"
-                      (click)="focusRange(b, b.label)"
-                      [class.chosen]="
-                        range()[0] === b.start && range()[1] === b.end
+                @if (!ride.trackLength) {
+                  <p role="alert">
+                    Baanlengte onbekend. Afstand en records zijn niet berekend.
+                  </p>
+                }
+                @if (ride.laps.length) {
+                  <section id="rondes">
+                    <cad-lap-chart
+                      [activity]="ride"
+                      [(cursor)]="cursor"
+                      [range]="range()"
+                    />
+                  </section>
+                }
+              </div>
+              <aside>
+                <cad-standings [compact]="true" />
+                <section>
+                  <h2>Recente trainingen</h2>
+                  @for (r of s.rows().slice(0, 4); track r.activityId) {
+                    <a
+                      class="recent"
+                      [routerLink]="['/trainingen', r.activityId]"
+                      [attr.aria-current]="
+                        r.activityId === s.selected() ? 'page' : null
                       "
                     >
-                      <i [attr.data-kind]="b.label"></i><b>{{ b.label }}</b
-                      ><small>{{ b.start + 1 }}–{{ b.end + 1 }}</small
-                      ><strong>{{
-                        b.stats.complete ? num(b.stats.mean, 2) + " s" : "–"
-                      }}</strong
-                      ><span>›</span>
-                    </button>
+                      <span
+                        >{{ r.location }}<small>{{ date(r) }}</small></span
+                      ><strong>{{ km(r) }} km</strong>
+                    </a>
                   }
-                </div>
-              </section>
-              <section class="insight">
-                <div class="eyebrow">Analyse · deze training</div>
-                @for (line of insights(); track line) {
-                  <p>{{ line }}</p>
-                }
-                <button class="link" (click)="go(3)">
-                  Techniek beoordelen →
-                </button>
-              </section>
-              @if (session().length) {
-                <section>
-                  <h2>Beste reeksen</h2>
-                  <small
-                    >Tik op een resultaat om de rondes te bekijken. Tijden in
-                    min:sec of seconden.</small
-                  >
-                  @for (e of session(); track $index) {
-                    <button class="listrow" (click)="focusRange(e)">
-                      <b>{{ title(e) }}</b><small
-                        >{{ e.start + 1 }}–{{ e.end + 1 }}</small
-                      ><strong>{{ result(e) }}</strong
-                      ><span>›</span>
-                    </button>
-                  }
-                  <small
-                    >≈ Geschat met constante snelheid binnen een deelronde. De
-                    selectie toont de hele rondes.</small
-                  >
+                  <a class="more" routerLink="/trainingen">Alle trainingen →</a>
                 </section>
-              }
-              <section>
-                <button
-                  class="row wide"
-                  (click)="detail.set(!detail())"
-                  [attr.aria-expanded]="detail()"
-                >
-                  <h2>Alle rondetijden</h2>
-                  <span>{{ detail() ? "−" : "+" }}</span>
-                </button>
-                @if (detail()) {
-                  <div class="scroll">
-                    @for (l of ride.laps; track $index) {
+              </aside>
+              <div class="analysis">
+                @if (ride.laps.length) {
+                  <section>
+                    <div class="row">
+                      <h3>Selectie</h3>
+                      @if (stats().fastest >= 0) {
+                        <button
+                          class="link"
+                          (click)="
+                            focusRange({
+                              start: stats().fastest,
+                              end: stats().fastest,
+                            })
+                          "
+                        >
+                          Snelste
+                        </button>
+                      }
                       <button
-                        class="listrow"
-                        (click)="focusRange({ start: $index, end: $index })"
+                        class="link"
+                        (click)="first = 1; last = ride.laps.length; edit()"
                       >
-                        <b>Ronde {{ l.lapNr }}</b
-                        ><small
-                          >{{ num(speed(l, ride.trackLength)) }} km/u</small
-                        ><strong>{{ clock(l.duration) }} s</strong>
+                        Alle rondes
                       </button>
+                    </div>
+                    <div class="pair">
+                      <label
+                        >Van ronde<input
+                          type="number"
+                          min="1"
+                          [max]="ride.laps.length"
+                          [(ngModel)]="first"
+                          (ngModelChange)="edit()"
+                      /></label>
+                      <label
+                        >Tot en met<input
+                          type="number"
+                          [min]="first"
+                          [max]="ride.laps.length"
+                          [(ngModel)]="last"
+                          (ngModelChange)="edit()"
+                      /></label>
+                    </div>
+                    <div class="row bounds">
+                      <button (click)="mark(true)">
+                        Start bij {{ cursor() + 1 }}
+                      </button>
+                      <button (click)="mark(false)">
+                        Einde bij {{ cursor() + 1 }}
+                      </button>
+                    </div>
+                    @if (validRange()) {
+                      <p class="summary">
+                        {{ last - first + 1 }}
+                        {{ first === last ? "ronde" : "rondes" }} ·
+                        {{
+                          ride.trackLength
+                            ? num(
+                                ((last - first + 1) * ride.trackLength) / 1000,
+                                2
+                              ) + " km"
+                            : "–"
+                        }}
+                        ·
+                        {{
+                          rangeStats().complete
+                            ? clock(rangeStats().total)
+                            : "–"
+                        }}
+                        <br />Gem.
+                        {{
+                          rangeStats().complete
+                            ? num(rangeStats().mean, 2)
+                            : "–"
+                        }}
+                        s per ronde
+                      </p>
+                    } @else {
+                      <p role="alert">
+                        Kies een geldige reeks van 1 tot {{ ride.laps.length }}.
+                      </p>
                     }
-                  </div>
-                  @if (ride.trackLength) {
-                    <cad-distchart [currentActivity]="ride" />
+                    <div class="row">
+                      <select aria-label="Bloktype" [(ngModel)]="label">
+                        @for (type of labels; track type) {
+                          <option>{{ type }}</option>
+                        }
+                      </select>
+                      <button
+                        class="primary"
+                        (click)="saveBlock()"
+                        [disabled]="!validRange()"
+                      >
+                        Blok opslaan
+                      </button>
+                    </div>
+                    @if (saved()) {
+                      <small role="status">{{ saved() }}</small>
+                    }
+                  </section>
+                  <section>
+                    <div class="row">
+                      <h2>Trainingsblokken</h2>
+                      @if (s.journal().blocks) {
+                        <button
+                          class="link"
+                          (click)="
+                            s.update({ blocks: undefined }); saved.set('')
+                          "
+                        >
+                          Herstel indeling
+                        </button>
+                      }
+                    </div>
+                    <small
+                      >Schatting op basis van rondetijd. Kies een blok om
+                      grenzen of type te wijzigen.</small
+                    >
+                    <details class="method">
+                      <summary>Hoe werkt de indeling?</summary>
+                      <small
+                        >Ten opzichte van de mediaan valt een ronde vanaf 65%
+                        langer onder pauze, boven 10% langer onder herstel en
+                        meer dan 6% korter onder interval. Eén snelle ronde heet
+                        versnelling. Rustige rondes aan het begin of einde heten
+                        in- of uitrijden. De overige rondes vormen
+                        duurblokken.</small
+                      >
+                    </details>
+                    <div class="strip">
+                      @for (b of blockRows(); track b.start) {
+                        <span
+                          [style.flex]="b.end - b.start + 1"
+                          [attr.data-kind]="b.label"
+                        ></span>
+                      }
+                    </div>
+                    <div class="scroll">
+                      @for (b of blockRows(); track b.start) {
+                        <button
+                          class="listrow"
+                          (click)="focusRange(b, b.label)"
+                          [class.chosen]="
+                            range()[0] === b.start && range()[1] === b.end
+                          "
+                        >
+                          <i [attr.data-kind]="b.label"></i><b>{{ b.label }}</b
+                          ><small>{{ b.start + 1 }}–{{ b.end + 1 }}</small
+                          ><strong>{{
+                            b.stats.complete ? num(b.stats.mean, 2) + " s" : "–"
+                          }}</strong
+                          ><span>›</span>
+                        </button>
+                      }
+                    </div>
+                  </section>
+                  <section class="insight">
+                    <div class="eyebrow">Analyse · deze training</div>
+                    @for (line of insights(); track line) {
+                      <p>{{ line }}</p>
+                    }
+                  </section>
+                  @if (session().length) {
+                    <section>
+                      <h2>Beste reeksen</h2>
+                      <small
+                        >Tik op een resultaat om de rondes te bekijken. Tijden
+                        in min:sec of seconden.</small
+                      >
+                      @for (e of session(); track $index) {
+                        <button class="listrow" (click)="focusRange(e)">
+                          <b>{{ title(e) }}</b><small
+                            >{{ e.start + 1 }}–{{ e.end + 1 }}</small
+                          ><strong>{{ result(e) }}</strong
+                          ><span>›</span>
+                        </button>
+                      }
+                      <small
+                        >≈ Geschat met constante snelheid binnen een deelronde.
+                        De selectie toont de hele rondes.</small
+                      >
+                    </section>
                   }
+                  <section>
+                    <button
+                      class="row wide"
+                      (click)="detail.set(!detail())"
+                      [attr.aria-expanded]="detail()"
+                    >
+                      <h2>Alle rondetijden</h2>
+                      <span>{{ detail() ? "−" : "+" }}</span>
+                    </button>
+                    @if (detail()) {
+                      <div class="scroll">
+                        @for (l of ride.laps; track $index) {
+                          <button
+                            class="listrow"
+                            (click)="focusRange({ start: $index, end: $index })"
+                          >
+                            <b>Ronde {{ l.lapNr }}</b
+                            ><small
+                              >{{ num(speed(l, ride.trackLength)) }} km/u</small
+                            ><strong>{{ clock(l.duration) }} s</strong>
+                          </button>
+                        }
+                      </div>
+                      @if (ride.trackLength) {
+                        <cad-distchart [currentActivity]="ride" />
+                      }
+                    }
+                  </section>
+                } @else {
+                  <section>Geen individuele rondetijden beschikbaar.</section>
                 }
-              </section>
-            } @else {
-              <section>Geen individuele rondetijden beschikbaar.</section>
-            }
-            <section>
-              <label
-                >Trainingsnotitie<textarea
-                  rows="3"
-                  placeholder="Wat viel je op op het ijs?"
-                  [value]="s.journal().note"
-                  (input)="s.update({ note: $any($event.target).value })"
-                ></textarea>
-              </label>
-              <small>Automatisch bewaard op dit apparaat.</small>
-            </section>
+                <section>
+                  <label
+                    >Trainingsnotitie<textarea
+                      rows="3"
+                      placeholder="Wat viel je op op het ijs?"
+                      [value]="s.journal().note"
+                      (input)="s.update({ note: $any($event.target).value })"
+                    ></textarea>
+                  </label>
+                  <small>Automatisch bewaard op dit apparaat.</small>
+                </section>
+                <section>
+                  <details>
+                    <summary>Techniek beoordelen</summary>
+                    <small
+                      >Beoordeel je techniek van 1 tot 5. Tik nogmaals om te
+                      wissen. Gemiddelden gelden voor deze transponder over
+                      beide geladen seizoenen.</small
+                    >
+                    @for (c of ratings(); track c.checkId) {
+                      <div class="check">
+                        <details>
+                          <summary>{{ c.name }}</summary>
+                          <p>{{ c.ezelsbruggetje }}</p>
+                          <small>{{ c.effect }}</small>
+                        </details>
+                        <div class="row">
+                          <div class="stars">
+                            @for (n of [1, 2, 3, 4, 5]; track n) {
+                              <button
+                                [attr.aria-label]="c.name + ' ' + n + ' van 5'"
+                                [attr.aria-pressed]="
+                                  s.journal().ratings[c.checkId] === n
+                                "
+                                [class.filled]="
+                                  s.journal().ratings[c.checkId] >= n
+                                "
+                                (click)="rate(c.checkId, n)"
+                              >
+                                ★
+                              </button>
+                            }
+                          </div>
+                          <small>Gem. {{ c.mean }} ({{ c.count }})</small>
+                        </div>
+                      </div>
+                    }
+                  </details>
+                </section>
+              </div>
+            </div>
           }
-          @case (1) {
+          @case ("trainingen") {
             <h1>Trainingen</h1>
             <section>
               <input
@@ -482,8 +569,8 @@
               }
             </section>
           }
-          @case (2) {
-            <h1>Prestaties</h1>
+          @case ("progressie") {
+            <h1>Progressie</h1>
             <label
               >IJsbaan<select
                 [ngModel]="rink()"
@@ -607,54 +694,20 @@
               }
             }
           }
-          @case (3) {
-            <h1>Techniek</h1>
-            <section>
-              <div class="eyebrow">{{ date(ride) }}</div>
-              <h2>{{ ride.location }}</h2>
-              <small
-                >Beoordeel je techniek van 1 tot 5. Tik nogmaals om te wissen.
-                Gemiddelden gelden voor deze transponder over beide geladen
-                seizoenen.</small
-              >
-              @for (c of ratings(); track c.checkId) {
-                <div class="check">
-                  <details>
-                    <summary>{{ c.name }}</summary>
-                    <p>{{ c.ezelsbruggetje }}</p>
-                    <small>{{ c.effect }}</small>
-                  </details>
-                  <div class="row">
-                    <div class="stars">
-                      @for (n of [1, 2, 3, 4, 5]; track n) {
-                        <button
-                          [attr.aria-label]="c.name + ' ' + n + ' van 5'"
-                          [attr.aria-pressed]="
-                            s.journal().ratings[c.checkId] === n
-                          "
-                          [class.filled]="s.journal().ratings[c.checkId] >= n"
-                          (click)="rate(c.checkId, n)"
-                        >
-                          ★
-                        </button>
-                      }
-                    </div>
-                    <small>Gem. {{ c.mean }} ({{ c.count }})</small>
-                  </div>
-                </div>
-              }
-            </section>
-          }
         }
       }
     }
   </main>
   @if (s.code()) {
     <nav aria-label="Hoofdnavigatie">
-      @for (item of nav; track item.name; let i = $index) {
-        <button
-          [attr.aria-current]="page() === i ? 'page' : null"
-          (click)="go(i)"
+      @for (item of nav; track item.url) {
+        <a
+          [routerLink]="item.url"
+          [attr.aria-current]="
+            item.url === '/' + (page() === 'training' ? 'trainingen' : page())
+              ? 'page'
+              : null
+          "
         >
           <svg
             viewBox="0 0 24 24"
@@ -668,7 +721,7 @@
             <path [attr.d]="item.path" />
           </svg>
           {{ item.name }}
-        </button>
+        </a>
       }
     </nav>
   }
