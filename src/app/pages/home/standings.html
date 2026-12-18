@@ -1,224 +1,295 @@
-<div class="row heading">
-  <h1>Klassement</h1>
-  <button class="link" (click)="reload.set(reload() + 1)">↻ Vernieuwen</button>
-</div>
-<section>
-  <h2>IJsbaan Haarlem · 400 m</h2>
-  <div class="rank-filters">
-    <label
-      >Periode<select
-        [value]="period()"
-        (change)="period.set($any($event.target).value); reset()"
-      >
-        @for (p of periods; track p[0]) {
-          <option [value]="p[0]" [selected]="p[0] === period()">
-            {{ p[1] }}
-          </option>
-        }
-      </select></label
-    >
-    <label
-      >{{ period() === "custom" ? "Vanaf" : "Datum in periode"
-      }}<input
-        type="date"
-        [max]="max"
-        [value]="date()"
-        (change)="date.set($any($event.target).value); reset()"
-    /></label>
-    @if (period() === "custom") {
-      <label
-        >Tot en met<input
-          type="date"
-          [min]="date()"
-          [max]="max"
-          [value]="until()"
-          (change)="until.set($any($event.target).value); reset()"
-      /></label>
-    }
-    <label
-      >Prestatie<select
-        (change)="metric.set($any($event.target).value); reset()"
-      >
-        @for (m of metrics; track m[0]) {
-          <option [value]="m[0]">{{ m[1] }}</option>
-        }
-      </select></label
-    >
-    <label
-      >Deelnemers<select
-        [value]="group()"
-        (change)="group.set($any($event.target).value); reset()"
-      >
-        <option>Iedereen</option>
-        <option>Vrienden</option>
-        @for (g of groups(); track g.name) {
-          <option [value]="g.name" [selected]="group() === g.name">
-            {{ g.name }}
-          </option>
-        }
-      </select></label
-    >
-  </div>
-  <div class="row wrap">
-    <button class="link" (click)="editing.set(!editing())">
-      {{ editing() ? "Sluiten" : "+ Eigen groep" }}
-    </button>
-    @if (group() !== "Iedereen" && group() !== "Vrienden") {
-      <button class="link danger" (click)="saveGroup(true)">
-        Groep verwijderen
-      </button>
-    }
-  </div>
-  @if (group() === "Vrienden") {
-    <small>Jij en alle transponders die je in Profiel hebt opgeslagen.</small>
-  }
-  @if (editing()) {
-    <small
-      >Je doet zelf altijd mee. Voeg andere transponders toe via Profiel.
-      Dezelfde groepsnaam overschrijft een eerdere selectie.</small
-    >
-    <input
-      maxlength="30"
-      aria-label="Groepsnaam"
-      placeholder="Groepsnaam"
-      [value]="draft()"
-      (input)="draft.set($any($event.target).value)"
-    />
-    @for (c of store.chips(); track c.code) {
-      @if (c.code !== store.code()) {
-        <button
-          class="pick"
-          [class.chosen]="chosen().includes(c.code)"
-          [attr.aria-pressed]="chosen().includes(c.code)"
-          (click)="toggle(c.code)"
-        >
-          {{ chosen().includes(c.code) ? "✓ " : "" }}{{ c.name || c.code }}
-        </button>
-      }
-    }
-    <button class="primary wide" (click)="saveGroup()">Groep bewaren</button>
-    @if (warning()) {
-      <p role="alert">{{ warning() }}</p>
-    }
-  }
-  <small
-    >Bron · MYLAPS Speedhive
-    @if (time()) {
-      · {{ time() }}
-    }
-  </small>
-  @if (board(); as b) {
-    <p>{{ b.start }} t/m {{ b.end }} · {{ b.processed }} trainingen</p>
-    @if (b.partial) {
-      <p role="status">
-        <strong>Voorlopige stand.</strong> De gegevens zijn mogelijk onvolledig
-        of verouderd.
-        @if (b.pending) {
-          Nog {{ b.pending }} te verwerken.
-        }
-      </p>
-    }
-  } @else {
-    <p role="status">{{ message() || "Klassement ophalen…" }}</p>
-  }
-</section>
-@if (board(); as b) {
-  @if (b.me; as me) {
-    <section class="rank-card">
-      <div class="eyebrow">Jouw plek · {{ group() }}</div>
-      <div class="row">
-        <h2>#{{ me.rank }}</h2>
-        <strong>{{ score(metric(), me.score) }}</strong>
-      </div>
-      @for (r of b.targets; track r.pos) {
-        <p>
-          @if (r.pos === me.rank - 1) {
-            Voorbij <bdi>{{ name(r) }}</bdi>
-          } @else {
-            Top {{ r.pos }}
-          }
-          ·
-          {{ gap(metric(), me.score, r.score) }}
-        </p>
-      }
-      <div class="row wrap">
-        <button (click)="jump(me.pos)">Mijn positie ↓</button
-        ><button (click)="progress.set(!progress())">
-          {{ progress() ? "Sluiten" : "Positieverloop" }}
-        </button>
-      </div>
-      @if (progress()) {
-        <div class="positions" aria-label="Cumulatieve positie per dag">
-          @for (p of points(); track p.day) {
-            <span
-              >{{ p.day.slice(5) }}<b>#{{ p.rank }}</b></span
-            >
-          } @empty {
-            <p>
-              {{
-                progressError()
-                  ? "Verloop niet beschikbaar."
-                  : "Verloop ophalen…"
-              }}
+@if (compact()) {
+  <section class="rank-list preview">
+    <div class="row wrap">
+      <h2>Weekklassement</h2>
+      <span class="rink">Haarlem</span>
+    </div>
+    @if (board(); as b) {
+      @if (b.rows.length) {
+        <table aria-label="Meeste rondes deze week in Haarlem">
+          <thead>
+            <tr>
+              <th>Plek</th>
+              <th>Rijder</th>
+              <th>Rondes</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of b.rows.slice(0, 5); track r.pos) {
+              <tr [class.chosen]="r.mine">
+                <td>{{ r.rank }}</td>
+                <td>
+                  <bdi>{{ name(r) }}</bdi>
+                  @if (r.mine) {
+                    · Jij
+                  }
+                </td>
+                <td>{{ score("laps", r.score) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (b.me; as me) {
+          @if (me.pos > 5) {
+            <p class="mine">
+              Jouw plek · #{{ me.rank }} · {{ score("laps", me.score) }} rondes
             </p>
           }
+        }
+      } @else {
+        <p>Deze week zijn er nog geen resultaten.</p>
+      }
+      <small>MYLAPS Speedhive · {{ time() }}</small>
+      @if (b.partial) {
+        <small role="status"
+          >Voorlopige stand
+          @if (b.pending) {
+            · Nog {{ b.pending }} te verwerken
+          }
+        </small>
+      }
+    } @else {
+      <p role="status">{{ message() || "Klassement ophalen…" }}</p>
+      @if (message()) {
+        <button class="link" (click)="reload.set(reload() + 1)">
+          Opnieuw proberen
+        </button>
+      }
+    }
+    <a class="more" routerLink="/klassement">Volledig klassement →</a>
+  </section>
+} @else {
+  <div class="row heading">
+    <h1>Klassement</h1>
+    <button class="link" (click)="reload.set(reload() + 1)">
+      ↻ Vernieuwen
+    </button>
+  </div>
+  <section>
+    <h2>IJsbaan Haarlem · 400 m</h2>
+    <div class="rank-filters">
+      <label
+        >Periode<select
+          [value]="period()"
+          (change)="period.set($any($event.target).value); reset()"
+        >
+          @for (p of periods; track p[0]) {
+            <option [value]="p[0]" [selected]="p[0] === period()">
+              {{ p[1] }}
+            </option>
+          }
+        </select></label
+      >
+      <label
+        >{{ period() === "custom" ? "Vanaf" : "Datum in periode"
+        }}<input
+          type="date"
+          [max]="max"
+          [value]="date()"
+          (change)="date.set($any($event.target).value); reset()"
+      /></label>
+      @if (period() === "custom") {
+        <label
+          >Tot en met<input
+            type="date"
+            [min]="date()"
+            [max]="max"
+            [value]="until()"
+            (change)="until.set($any($event.target).value); reset()"
+        /></label>
+      }
+      <label
+        >Prestatie<select
+          (change)="metric.set($any($event.target).value); reset()"
+        >
+          @for (m of metrics; track m[0]) {
+            <option [value]="m[0]">{{ m[1] }}</option>
+          }
+        </select></label
+      >
+      @if (store.code()) {
+        <label
+          >Deelnemers<select
+            [value]="group()"
+            (change)="group.set($any($event.target).value); reset()"
+          >
+            <option>Iedereen</option>
+            <option>Vrienden</option>
+            @for (g of groups(); track g.name) {
+              <option [value]="g.name" [selected]="group() === g.name">
+                {{ g.name }}
+              </option>
+            }
+          </select></label
+        >
+      }
+    </div>
+    @if (store.code()) {
+      <div class="row wrap">
+        <button class="link" (click)="editing.set(!editing())">
+          {{ editing() ? "Sluiten" : "+ Eigen groep" }}
+        </button>
+        @if (group() !== "Iedereen" && group() !== "Vrienden") {
+          <button class="link danger" (click)="saveGroup(true)">
+            Groep verwijderen
+          </button>
+        }
+      </div>
+      @if (group() === "Vrienden") {
+        <small
+          >Jij en alle transponders die je in Profiel hebt opgeslagen.</small
+        >
+      }
+      @if (editing()) {
+        <small
+          >Je doet zelf altijd mee. Voeg andere transponders toe via Profiel.
+          Dezelfde groepsnaam overschrijft een eerdere selectie.</small
+        >
+        <input
+          maxlength="30"
+          aria-label="Groepsnaam"
+          placeholder="Groepsnaam"
+          [value]="draft()"
+          (input)="draft.set($any($event.target).value)"
+        />
+        @for (c of store.chips(); track c.code) {
+          @if (c.code !== store.code()) {
+            <button
+              class="pick"
+              [class.chosen]="chosen().includes(c.code)"
+              [attr.aria-pressed]="chosen().includes(c.code)"
+              (click)="toggle(c.code)"
+            >
+              {{ chosen().includes(c.code) ? "✓ " : "" }}{{ c.name || c.code }}
+            </button>
+          }
+        }
+        <button class="primary wide" (click)="saveGroup()">
+          Groep bewaren
+        </button>
+        @if (warning()) {
+          <p role="alert">{{ warning() }}</p>
+        }
+      }
+    }
+    <small
+      >Bron · MYLAPS Speedhive
+      @if (time()) {
+        · {{ time() }}
+      }
+    </small>
+    @if (board(); as b) {
+      <p>{{ b.start }} t/m {{ b.end }} · {{ b.processed }} trainingen</p>
+      @if (b.partial) {
+        <p role="status">
+          <strong>Voorlopige stand.</strong> De gegevens zijn mogelijk
+          onvolledig of verouderd.
+          @if (b.pending) {
+            Nog {{ b.pending }} te verwerken.
+          }
+        </p>
+      }
+    } @else {
+      <p role="status">{{ message() || "Klassement ophalen…" }}</p>
+    }
+  </section>
+  @if (board(); as b) {
+    @if (b.me; as me) {
+      <section class="rank-card">
+        <div class="eyebrow">Jouw plek · {{ group() }}</div>
+        <div class="row">
+          <h2>#{{ me.rank }}</h2>
+          <strong>{{ score(metric(), me.score) }}</strong>
+        </div>
+        @for (r of b.targets; track r.pos) {
+          <p>
+            @if (r.pos === me.rank - 1) {
+              Voorbij <bdi>{{ name(r) }}</bdi>
+            } @else {
+              Top {{ r.pos }}
+            }
+            · {{ gap(metric(), me.score, r.score) }}
+          </p>
+        }
+        <div class="row wrap">
+          <button (click)="jump(me.pos)">Mijn positie ↓</button
+          ><button (click)="progress.set(!progress())">
+            {{ progress() ? "Sluiten" : "Positieverloop" }}
+          </button>
+        </div>
+        @if (progress()) {
+          <div class="positions" aria-label="Cumulatieve positie per dag">
+            @for (p of points(); track p.day) {
+              <span
+                >{{ p.day.slice(5) }}<b>#{{ p.rank }}</b></span
+              >
+            } @empty {
+              <p>
+                {{
+                  progressError()
+                    ? "Verloop niet beschikbaar."
+                    : "Verloop ophalen…"
+                }}
+              </p>
+            }
+          </div>
+        }
+      </section>
+    } @else if (store.code()) {
+      <section>Je transponder heeft geen resultaat in deze selectie.</section>
+    }
+    <section class="rank-list">
+      <h2>{{ b.participants }} deelnemers</h2>
+      <small
+        >We tonen de MYLAPS-bordnaam of, als die ontbreekt, de volledige
+        transpondercode. Elke transponder telt apart. Gelijke prestaties delen
+        een plek.</small
+      >
+      @if (b.rows.length) {
+        <table>
+          <thead>
+            <tr>
+              <th>Plek</th>
+              <th>Rijder</th>
+              <th>Prestatie</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of b.rows; track r.pos) {
+              <tr [class.chosen]="r.mine" [attr.id]="r.mine ? 'my-rank' : null">
+                <td>{{ r.rank }}</td>
+                <td>
+                  <bdi>{{ name(r) }}</bdi>
+                  @if (r.mine) {
+                    <strong> · Jij</strong>
+                  }
+                </td>
+                <td>{{ score(metric(), r.score) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p>Geen resultaten in deze selectie.</p>
+      }
+      @if (b.participants > 50) {
+        <div class="row">
+          <button
+            class="link"
+            [disabled]="page() === 1"
+            (click)="move(page() - 1)"
+          >
+            ← Vorige</button
+          ><span>{{ page() }}</span
+          ><button
+            class="link"
+            [disabled]="page() * 50 >= b.participants"
+            (click)="move(page() + 1)"
+          >
+            Volgende →
+          </button>
         </div>
       }
     </section>
-  } @else {
-    <section>Je transponder heeft geen resultaat in deze selectie.</section>
   }
-  <section class="rank-list">
-    <h2>{{ b.participants }} deelnemers</h2>
-    <small
-      >We tonen de MYLAPS-bordnaam of, als die ontbreekt, de volledige
-      transpondercode. Elke transponder telt apart. Gelijke prestaties delen
-      een plek.</small
-    >
-    @if (b.rows.length) {
-      <table>
-        <thead>
-          <tr>
-            <th>Plek</th>
-            <th>Rijder</th>
-            <th>Prestatie</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of b.rows; track r.pos) {
-            <tr [class.chosen]="r.mine" [attr.id]="r.mine ? 'my-rank' : null">
-              <td>{{ r.rank }}</td>
-              <td>
-                <bdi>{{ name(r) }}</bdi>
-                @if (r.mine) {
-                  <strong> · Jij</strong>
-                }
-              </td>
-              <td>{{ score(metric(), r.score) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    } @else {
-      <p>Geen resultaten in deze selectie.</p>
-    }
-    @if (b.participants > 50) {
-      <div class="row">
-        <button
-          class="link"
-          [disabled]="page() === 1"
-          (click)="move(page() - 1)"
-        >
-          ← Vorige</button
-        ><span>{{ page() }}</span
-        ><button
-          class="link"
-          [disabled]="page() * 50 >= b.participants"
-          (click)="move(page() + 1)"
-        >
-          Volgende →
-        </button>
-      </div>
-    }
-  </section>
 }

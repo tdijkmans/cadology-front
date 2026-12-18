@@ -36,13 +36,13 @@ import { median, num, speed, valid } from './analysis';
           >
             <defs>
               <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
-                <stop stop-color="#3064ee" stop-opacity=".24" />
-                <stop offset="1" stop-color="#3064ee" stop-opacity=".01" />
+                <stop stop-color="#139eac" stop-opacity=".24" />
+                <stop offset="1" stop-color="#139eac" stop-opacity=".01" />
               </linearGradient>
             </defs>
             <path
               d="M0 5H600M0 77H600M0 149H600"
-              stroke="#dce4ef"
+              stroke="#c7dfe7"
               stroke-dasharray="4 5"
             />
             <rect
@@ -50,12 +50,12 @@ import { median, num, speed, valid } from './analysis';
               [attr.width]="graph.width"
               y="0"
               height="154"
-              fill="#dbe7ff"
+              fill="#c3e8ec"
             />
             <path [attr.d]="graph.area" fill="url(#wash)" />
             <path
               [attr.d]="graph.line"
-              stroke="#235cea"
+              stroke="#087e88"
               stroke-width="2.2"
               stroke-linejoin="round"
               fill="none"

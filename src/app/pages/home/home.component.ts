@@ -1,3 +1,6 @@
+import { ViewportScroller } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Standings } from './standings';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -33,6 +36,7 @@ import {
   selector: 'cad-home',
   imports: [
     FormsModule,
+    RouterLink,
     Standings,
     LapChart,
     HistochartComponent,
@@ -43,25 +47,46 @@ import {
 })
 export class HomeComponent {
   s = inject(TrainingStore);
-  a = this.s.activity;
+  private router = inject(Router);
+  private viewport = inject(ViewportScroller);
+  a = computed(() => {
+    const ride = this.s.activity();
+    return this.s.selected() === null || ride?.activityId === this.s.selected()
+      ? ride
+      : undefined;
+  });
   nav = [
-    { name: 'Vandaag', path: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
+    { name: 'Overzicht', url: '/', path: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
     {
       name: 'Trainingen',
+      url: '/trainingen',
       path: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',
     },
-    { name: 'Prestaties', path: 'M4 20v-6h4v6zm6 0V4h4v16zm6 0V9h4v11z' },
-    { name: 'Techniek', path: 'M3 13h4l3-9 4 16 3-9h4' },
     {
       name: 'Klassement',
+      url: '/klassement',
       path: 'M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v6m-5 1h10',
     },
     {
-      name: 'Profiel',
-      path: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
+      name: 'Progressie',
+      url: '/progressie',
+      path: 'M4 20v-6h4v6zm6 0V4h4v16zm6 0V9h4v11z',
     },
   ];
-  page = signal(0);
+  page = signal('');
+  private requestedId: number | null = null;
+  constructor() {
+    inject(ActivatedRoute)
+      .url.pipe(takeUntilDestroyed())
+      .subscribe(([screen, id]) => {
+        this.page.set(id ? 'training' : (screen?.path ?? ''));
+        this.requestedId = id ? +id.path : null;
+        this.s.selected.set(this.requestedId);
+        this.removing = '';
+        this.reset();
+        if (this.router.navigated) this.viewport.scrollToPosition([0, 0]);
+      });
+  }
   order = signal('Meest recent');
   saved = signal('');
   valid = valid;
@@ -135,7 +160,7 @@ export class HomeComponent {
   blockRows = computed(() =>
     this.blocks().map((b) => ({
       ...b,
-      stats: analyse(this.a().laps.slice(b.start, b.end + 1)),
+      stats: analyse(this.a()?.laps.slice(b.start, b.end + 1) ?? []),
     })),
   );
   rangeStats = computed(() =>
@@ -144,7 +169,9 @@ export class HomeComponent {
   records = computed(
     () => new Map(this.s.rows().map((a) => [a.activityId, efforts(a)])),
   );
-  session = computed(() => this.records().get(this.a()?.activityId) ?? []);
+  session = computed(
+    () => this.records().get(this.a()?.activityId ?? -1) ?? [],
+  );
   rinks = computed(() => [...new Set(this.s.rows().map((a) => a.location))]);
   comparison = computed(() => {
     const filter = (rows: Activity[]) =>
@@ -322,15 +349,6 @@ export class HomeComponent {
           (e.timed ? num(e.value / 1000, 3) + ' km' : clock(e.value))
       : '–';
   }
-  go(n: number) {
-    this.page.set(n);
-    this.removing = '';
-    if (n === 0) {
-      this.s.selected.set(null);
-      this.reset();
-    }
-    window.scrollTo(0, 0);
-  }
   reset() {
     this.saved.set('');
     this.range.set([0, 0]);
@@ -340,11 +358,9 @@ export class HomeComponent {
     this.label = 'Duurblok';
   }
   open(a: Activity, e?: Effort) {
-    this.s.selected.set(a.activityId);
-    this.page.set(0);
-    this.reset();
-    if (e) this.focusRange(e);
-    else window.scrollTo(0, 0);
+    void this.router.navigate(['/trainingen', a.activityId]).then((ok) => {
+      if (ok && e && this.s.selected() === a.activityId) this.focusRange(e);
+    });
   }
   focusRange(b: Pick<Block, 'start' | 'end'>, label?: Label) {
     this.saved.set('');
@@ -382,7 +398,7 @@ export class HomeComponent {
       Number.isInteger(this.last) &&
       this.first >= 1 &&
       this.last >= this.first &&
-      this.last <= this.a().laps.length
+      this.last <= (this.a()?.laps.length ?? 0)
     );
   }
   saveBlock() {
@@ -409,7 +425,7 @@ export class HomeComponent {
   switch(code: string) {
     this.s.switchTo(code);
     this.clearFilters();
-    this.go(code ? 0 : 5);
+    void this.router.navigateByUrl(code ? '/' : '/profiel');
   }
   clearFilters() {
     this.filter.set('');
@@ -420,7 +436,8 @@ export class HomeComponent {
     if (this.s.add(this.chip, this.name)) {
       this.chip = this.name = '';
       this.clearFilters();
-      this.go(0);
+      if (this.page() === 'training') this.s.selected.set(this.requestedId);
+      else void this.router.navigateByUrl('/');
     }
   }
   remove(code: string) {
@@ -430,7 +447,6 @@ export class HomeComponent {
     this.reset();
   }
   refresh() {
-    this.s.selected.set(null);
     this.s.load(true);
     this.reset();
   }

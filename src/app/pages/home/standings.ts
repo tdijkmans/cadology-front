@@ -1,4 +1,12 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { read, TrainingStore } from './training-store';
@@ -81,8 +89,13 @@ export function gap(metric: Metric, me: number, target: number) {
   };
   return n + ' ' + units[metric][Number(n !== 1)] + ' extra';
 }
-@Component({ selector: 'cad-standings', templateUrl: './standings.html' })
+@Component({
+  selector: 'cad-standings',
+  imports: [RouterLink],
+  templateUrl: './standings.html',
+})
 export class Standings {
+  compact = input(false);
   private http = inject(HttpClient);
   store = inject(TrainingStore);
   periods = [
@@ -141,7 +154,7 @@ export class Standings {
     date: this.date(),
     until: this.until(),
     metric: this.metric(),
-    mine: this.store.code(),
+    mine: this.store.code() || undefined,
     members: this.members(),
     refresh: this.reload(),
   }));
