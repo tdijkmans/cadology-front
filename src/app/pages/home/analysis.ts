@@ -4,7 +4,11 @@ export function valid(n: number) {
   return Number.isFinite(n) && n > 0;
 }
 export function metres(a: Activity) {
-  return valid(a.trackLength) ? a.lapCount * a.trackLength : 0;
+  return valid(a.trackLength) &&
+    Number.isSafeInteger(a.lapCount) &&
+    valid(a.lapCount)
+    ? a.lapCount * a.trackLength
+    : 0;
 }
 export function num(n: number, d = 1) {
   return Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '–';
@@ -48,6 +52,7 @@ export const periods = [1800, 3600];
 export interface Effort {
   target: number;
   timed: boolean;
+  lapTarget?: boolean;
   value: number;
   estimated: boolean;
   start: number;
@@ -64,11 +69,10 @@ export function consecutive(prev: Lap, next: Lap) {
 
 // Prefix sums and a moving right edge keep each target linear in the lap count.
 // With constant speed inside each lap the optimum touches a lap boundary at one end.
-export function efforts(a: Activity): Effort[] {
+export function efforts(a: Activity, laps = a.laps): Effort[] {
   if (!valid(a.trackLength)) return [];
   const best = new Map<number, Effort>();
   let first = 0;
-  const laps = a.laps;
   while (first < laps.length) {
     if (!valid(laps[first].duration)) {
       first++;
@@ -130,10 +134,15 @@ export function efforts(a: Activity): Effort[] {
     (a, b) => Number(a.timed) - Number(b.timed) || a.target - b.target,
   );
 }
+export function effortKey(e: Effort) {
+  return e.lapTarget
+    ? 'laps:' + e.activity.trackLength + ':' + e.target
+    : (e.timed ? 'time:' : 'distance:') + e.target;
+}
 export function winners(all: Effort[]) {
-  const result = new Map<number, Effort>();
+  const result = new Map<string, Effort>();
   for (const e of all) {
-    const key = e.timed ? -e.target : e.target,
+    const key = effortKey(e),
       old = result.get(key);
     if (!old || (e.timed ? e.value > old.value : e.value < old.value))
       result.set(key, e);
@@ -263,8 +272,14 @@ export function seasonSummary(rows: Activity[]) {
     const m = metres(a);
     months[(+day(a).slice(5, 7) + 5) % 12] += m;
     distance += m;
-    if (!valid(a.trackLength)) missing++;
-    laps += a.lapCount;
+    if (
+      !valid(a.trackLength) ||
+      !Number.isSafeInteger(a.lapCount) ||
+      a.lapCount < 0
+    )
+      missing++;
+    if (Number.isSafeInteger(a.lapCount) && valid(a.lapCount))
+      laps += a.lapCount;
     seconds += (a.totalTrainingMinutes || 0) * 60;
   }
   return { months, distance, seconds, laps, missing, count: rows.length };

@@ -156,6 +156,19 @@
           <button class="link" (click)="refresh()">Verversen</button>
         </section>
       }
+      @if (page() === "progressie") {
+        <h1>Progressie</h1>
+        <cad-season-goal
+          [code]="s.code()"
+          [year]="year"
+          [distance]="goalTotals().distance"
+          [incomplete]="
+            !!s.current().message ||
+            s.current().pending ||
+            goalTotals().missing > 0
+          "
+        />
+      }
       @if (a(); as ride) {
         @switch (page()) {
           @case ("")
@@ -192,7 +205,7 @@
                 </section>
                 <div class="metrics">
                   <div>
-                    Snelste ronde<b
+                    Snelste (MYLAPS)<b
                       >{{ num(ride.bestLap.duration, 3) }} <em>s</em></b
                     >
                   </div>
@@ -220,10 +233,26 @@
                     Baanlengte onbekend. Afstand en records zijn niet berekend.
                   </p>
                 }
+                @if (ride.laps.length && ride.laps.length !== ride.lapCount) {
+                  <small role="status"
+                    >Van {{ ride.lapCount }} gemelde rondes zijn er
+                    {{ ride.laps.length }} geladen. De analyse gebruikt alleen
+                    deze rondes.</small
+                  >
+                }
+                @if (insights().length) {
+                  <section class="insight">
+                    <div class="eyebrow">Deze training · actieve rondes</div>
+                    @for (line of insights(); track line) {
+                      <p>{{ line }}</p>
+                    }
+                  </section>
+                }
                 @if (ride.laps.length) {
                   <section id="rondes">
                     <cad-lap-chart
                       [activity]="ride"
+                      [blocks]="blocks()"
                       [(cursor)]="cursor"
                       [range]="range()"
                     />
@@ -231,6 +260,18 @@
                 }
               </div>
               <aside>
+                @if (page() === "") {
+                  <cad-season-goal
+                    [code]="s.code()"
+                    [year]="year"
+                    [distance]="goalTotals().distance"
+                    [incomplete]="
+                      !!s.current().message ||
+                      s.current().pending ||
+                      goalTotals().missing > 0
+                    "
+                  />
+                }
                 <cad-standings [compact]="true" />
                 <section>
                   <h2>Recente trainingen</h2>
@@ -251,6 +292,72 @@
                 </section>
               </aside>
               <div class="analysis">
+                <section class="ride-compare">
+                  <h2>Training vergelijken</h2>
+                  @if (previousRide(); as ref) {
+                    <label
+                      >Zelfde baan · {{ ride.trackLength }} m
+                      <select
+                        [ngModel]="ref.activityId"
+                        (ngModelChange)="reference.set($event)"
+                      >
+                        @for (p of peers(); track p.activityId) {
+                          <option [ngValue]="p.activityId">
+                            {{ $first ? "Vorige · " : "" }}{{ stamp(p) }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                    @if (difference(); as d) {
+                      <div
+                        class="table-wrap"
+                        tabindex="0"
+                        role="region"
+                        aria-label="Vergelijking van rondetijden"
+                      >
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Actief</th>
+                              <th>Deze rit</th>
+                              <th>Referentie</th>
+                              <th>Verschil</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th>Gemiddeld</th>
+                              <td>{{ num(d.here.mean, 3) }} s</td>
+                              <td>{{ num(d.there.mean, 3) }} s</td>
+                              <td>{{ delta(d.mean) }}</td>
+                            </tr>
+                            <tr>
+                              <th>Snelste</th>
+                              <td>{{ num(d.here.best, 3) }} s</td>
+                              <td>{{ num(d.there.best, 3) }} s</td>
+                              <td>{{ delta(d.best) }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <small
+                        >{{ d.here.count }} van {{ ride.lapCount }} rondes
+                        tegenover {{ d.there.count }} van {{ ref.lapCount }}.
+                        Pauzes tellen niet mee.</small
+                      >
+                    } @else {
+                      <p>
+                        Onvoldoende geldige rondetijden om deze trainingen te
+                        vergelijken.
+                      </p>
+                    }
+                  } @else {
+                    <small
+                      >Geen eerdere training op dezelfde baan met bekende,
+                      gelijke baanlengte.</small
+                    >
+                  }
+                </section>
                 @if (ride.laps.length) {
                   <section>
                     <div class="row">
@@ -406,23 +513,20 @@
                       }
                     </div>
                   </section>
-                  <section class="insight">
-                    <div class="eyebrow">Analyse · deze training</div>
-                    @for (line of insights(); track line) {
-                      <p>{{ line }}</p>
-                    }
-                  </section>
                   @if (session().length) {
                     <section>
                       <h2>Beste reeksen</h2>
                       <small
-                        >Tik op een resultaat om de rondes te bekijken. Tijden
-                        in min:sec of seconden.</small
+                        >Pauzes en onderbrekingen splitsen een reeks. Tik op een
+                        resultaat om de rondes te bekijken. Tijden in min:sec of
+                        seconden.</small
                       >
                       @for (e of session(); track $index) {
                         <button class="listrow" (click)="focusRange(e)">
                           <b>{{ title(e) }}</b><small
-                            >{{ e.start + 1 }}–{{ e.end + 1 }}</small
+                            >{{ ride.laps[e.start].lapNr }}–{{
+                              ride.laps[e.end].lapNr
+                            }}</small
                           ><strong>{{ result(e) }}</strong
                           ><span>›</span>
                         </button>
@@ -443,18 +547,64 @@
                       <span>{{ detail() ? "−" : "+" }}</span>
                     </button>
                     @if (detail()) {
-                      <div class="scroll">
-                        @for (l of ride.laps; track $index) {
-                          <button
-                            class="listrow"
-                            (click)="focusRange({ start: $index, end: $index })"
-                          >
-                            <b>Ronde {{ l.lapNr }}</b
-                            ><small
-                              >{{ num(speed(l, ride.trackLength)) }} km/u</small
-                            ><strong>{{ clock(l.duration) }} s</strong>
-                          </button>
-                        }
+                      <div
+                        class="scroll table-wrap"
+                        tabindex="0"
+                        role="region"
+                        aria-label="Alle rondetijden"
+                      >
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Ronde</th>
+                              <th>Tijd</th>
+                              <th>km/u</th>
+                              <th>Gem. 5 (s)</th>
+                              <th>Actief</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (l of ride.laps; track $index) {
+                              <tr [class.chosen]="cursor() === $index">
+                                <td>
+                                  <button
+                                    class="link"
+                                    [attr.aria-label]="'Kies ronde ' + l.lapNr"
+                                    (click)="
+                                      focusRange({ start: $index, end: $index })
+                                    "
+                                  >
+                                    {{ l.lapNr }}
+                                  </button>
+                                </td>
+                                <td>{{ clock(l.duration) }}</td>
+                                <td>
+                                  {{
+                                    valid(speed(l, ride.trackLength))
+                                      ? num(speed(l, ride.trackLength), 2)
+                                      : "–"
+                                  }}
+                                </td>
+                                <td>
+                                  {{
+                                    rolling()[$index] !== null
+                                      ? num(rolling()[$index]! / 5, 3)
+                                      : "–"
+                                  }}
+                                </td>
+                                <td>
+                                  {{
+                                    !valid(l.duration)
+                                      ? "Ongeldig"
+                                      : valid(active()[$index].duration)
+                                        ? "Ja"
+                                        : "Pauze"
+                                  }}
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
                       </div>
                       @if (ride.trackLength) {
                         <cad-distchart [currentActivity]="ride" />
@@ -570,7 +720,6 @@
             </section>
           }
           @case ("progressie") {
-            <h1>Progressie</h1>
             <label
               >IJsbaan<select
                 [ngModel]="rink()"
@@ -629,13 +778,61 @@
                   tegenover
                   {{ num(c.summaries[1].months[month()] / 1000, 2) }} km
                 </p>
-                <small>Juli t/m juni. Het huidige seizoen loopt nog.</small>
+                <small
+                  >Juli t/m juni. Het huidige seizoen loopt nog. Afstand telt
+                  alle gemelde rondes op banen met bekende lengte, ook tijdens
+                  pauzes.</small
+                >
               </section>
               <section>
-                <h2>Records per seizoen</h2>
+                <h2>Afstand · geladen trainingen</h2>
                 <small
-                  >Beste aaneengesloten reeks binnen de geladen trainingen. Tik
-                  op een tijd om de rit te openen.</small
+                  >Beide seizoenen samen, alleen bekende afstanden. De week
+                  loopt van maandag t/m zondag in Nederland.</small
+                >
+                @for (a of c.distances.longest; track a.activityId) {
+                  <button class="listrow history" (click)="open(a)">
+                    <b
+                      >Langste training<small
+                        >{{ stamp(a) }} · {{ a.location }}</small
+                      ></b
+                    ><strong>{{ km(a) }} km ›</strong>
+                  </button>
+                } @empty {
+                  <p>Geen bekende afstand.</p>
+                }
+                @for (week of c.distances.weeks; track week.start) {
+                  <details class="week-best">
+                    <summary>
+                      Beste week vanaf {{ localDate(week.start) }} ·
+                      {{ num(week.distance / 1000, 2) }} km
+                    </summary>
+                    @for (a of week.rides; track a.activityId) {
+                      <button class="listrow history" (click)="open(a)">
+                        <b
+                          >{{ a.location }}<small>{{ stamp(a) }}</small></b
+                        ><strong>{{ km(a) }} km ›</strong>
+                      </button>
+                    }
+                  </details>
+                }
+              </section>
+              <section>
+                <h2>Beste reeksen per seizoen</h2>
+                @if (c.incomplete) {
+                  <p class="summary">
+                    Niet alle rondetijden zijn beschikbaar. Alleen de gemeten
+                    reeksen hieronder tellen mee.
+                  </p>
+                }
+                <small
+                  >{{ year }} / {{ year + 1 }} tegenover {{ year - 1 }} /
+                  {{ year }} · pauzes, gemiste rondes en tijdsprongen
+                  onderbreken reeksen.</small
+                >
+                <small
+                  >Bij gelijke tijden binnen één seizoen zie je de recentste
+                  training. Tik op een tijd om de rit te openen.</small
                 >
                 <div class="record">
                   <span>Doel</span><span>Huidig</span><span>Vorig</span>
@@ -646,7 +843,14 @@
                     @for (e of [row.now, row.before]; track $index) {
                       @if (e) {
                         <button
-                          [class.win]="e === row.e"
+                          [class.win]="e.value === row.e.value"
+                          [attr.aria-label]="
+                            title(e) +
+                            ' · ' +
+                            result(e) +
+                            ' · ' +
+                            stamp(e.activity)
+                          "
                           (click)="open(e.activity, e)"
                         >
                           {{ result(e) }}
