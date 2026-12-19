@@ -74,6 +74,19 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: cd backend && npm ci && npm run build
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - name: Connect to the Amsterdam Functions namespace
+        env:
+          FUNCTIONS_ACCESS_KEY: ${{ secrets.DIGITALOCEAN_FUNCTIONS_ACCESS_KEY }}
+        run: |
+          if [[ ! "$FUNCTIONS_ACCESS_KEY" =~ ^dof_v1_[^:[:space:]]+:[^[:space:]]+$ ]]; then
+            echo "::error::Set DIGITALOCEAN_FUNCTIONS_ACCESS_KEY to the namespace access key ID and secret joined by a colon."
+            exit 1
+          fi
+          doctl serverless install
+          doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e --access-key "$FUNCTIONS_ACCESS_KEY"
       - name: Apply database migrations when configured
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
@@ -81,16 +94,10 @@ jobs:
           if [ -n "$MIGRATION_DATABASE_URL" ]; then
             bash database/migrate.sh
           fi
-      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
-        with:
-          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
       - name: Deploy to the existing Amsterdam namespace
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          doctl serverless install
-          doctl serverless connect fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e
-          doctl serverless deploy dist/function
+        run: doctl serverless deploy dist/function
       - name: Verify the public endpoint
         run: |
           curl -fsS --retry 3 --max-time 20 \
@@ -104,5 +111,5 @@ jobs:
           if [ -n "$DATABASE_URL" ]; then
             curl -fsS --retry 3 --max-time 30 \
               'https://faas-ams3-2a2df116.doserverless.co/api/v1/web/fn-e4197bd5-fa5f-48cc-ba08-c0ed627f526e/default/Cadology-Serverless/standings?rinkId=2822&period=week&metric=laps' \
-              | jq -e '(.rows | type) == "array"'
+              | jq -e '(.rows | type) == "array" and (.found | type) == "number"'
           fi
