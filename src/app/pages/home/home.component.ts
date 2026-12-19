@@ -10,13 +10,25 @@ import { HistochartComponent } from '@components/histochart/histochart.component
 import { DistchartComponent } from '@components/distchart/distchart.component';
 import { DistchartSeasonComponent } from '@components/distchart-season/distchart-season.component';
 import { TrainingStore } from './training-store';
+import { SeasonGoal } from './season-goal';
+import {
+  activeLaps,
+  trainingBlocks,
+  lapBests,
+  distanceBests,
+  comparable,
+  compareRides,
+  hasTimes,
+  windows,
+} from './progress';
+import { localDate } from './standings-period';
 import { LapChart } from './lap-chart';
 import {
   analyse,
   Block,
   clock,
   day,
-  detect,
+  effortKey,
   Effort,
   efforts,
   Label,
@@ -39,6 +51,7 @@ import {
     RouterLink,
     Standings,
     LapChart,
+    SeasonGoal,
     HistochartComponent,
     DistchartComponent,
     DistchartSeasonComponent,
@@ -122,7 +135,7 @@ export class HomeComponent {
     });
   }
   km(a: Activity) {
-    return valid(a.trackLength) ? num(metres(a) / 1000, 2) : '–';
+    return valid(metres(a)) ? num(metres(a) / 1000, 2) : '–';
   }
   filtered = computed(() =>
     this.s
@@ -151,12 +164,62 @@ export class HomeComponent {
         }
       }),
   );
-  stats = computed(() => analyse(this.a()?.laps ?? []));
   blocks = computed(() => {
-    const laps = this.a()?.laps ?? [];
-    const saved = this.s.journal().blocks;
-    return saved?.at(-1)?.end === laps.length - 1 ? saved : detect(laps);
+    const ride = this.a();
+    return ride ? trainingBlocks(ride, this.s.journal().blocks) : [];
   });
+  active = computed(() => {
+    const a = this.a();
+    return a ? activeLaps(a, this.blocks()) : [];
+  });
+  stats = computed(() => analyse(this.active()));
+  rolling = computed(() => windows(this.active(), 5));
+  reference = signal<number | null>(null);
+  peers = computed(() => {
+    const a = this.a();
+    return a ? comparable(a, this.s.rows()) : [];
+  });
+  previousRide = computed(
+    () =>
+      this.peers().find((p) => p.activityId === this.reference()) ??
+      this.peers()[0],
+  );
+  difference = computed(() => {
+    const a = this.a(),
+      other = this.previousRide();
+    if (!a || !other) return null;
+    return compareRides(a, other, this.active(), this.activeFor(other));
+  });
+  delta(value: number) {
+    const ms = Math.round(value * 1000);
+    return ms === 0
+      ? 'Even snel'
+      : num(Math.abs(ms) / 1000, 3) +
+          ' s ' +
+          (ms < 0 ? 'sneller' : 'langzamer');
+  }
+  stamp(a: Activity) {
+    return (
+      this.date(a) +
+      ' · ' +
+      new Date(a.startTime).toLocaleTimeString('nl-NL', {
+        timeZone: 'Europe/Amsterdam',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
+  }
+  activeFor(a: Activity) {
+    return activeLaps(
+      a,
+      trainingBlocks(a, this.s.readEntry(a.activityId).blocks),
+    );
+  }
+  personalBests(a: Activity, active: Activity['laps']) {
+    return [...lapBests(a, active), ...efforts(a, active)];
+  }
+  goalTotals = computed(() => seasonSummary(this.s.current().rows));
+  localDate = localDate;
   blockRows = computed(() =>
     this.blocks().map((b) => ({
       ...b,
@@ -166,12 +229,10 @@ export class HomeComponent {
   rangeStats = computed(() =>
     analyse(this.a()?.laps.slice(this.range()[0], this.range()[1] + 1) ?? []),
   );
-  records = computed(
-    () => new Map(this.s.rows().map((a) => [a.activityId, efforts(a)])),
-  );
-  session = computed(
-    () => this.records().get(this.a()?.activityId ?? -1) ?? [],
-  );
+  session = computed(() => {
+    const a = this.a();
+    return a ? this.personalBests(a, this.active()) : [];
+  });
   rinks = computed(() => [...new Set(this.s.rows().map((a) => a.location))]);
   comparison = computed(() => {
     const filter = (rows: Activity[]) =>
@@ -180,17 +241,22 @@ export class HomeComponent {
       previous = filter(this.s.previous().rows);
     const summaries = [seasonSummary(current), seasonSummary(previous)];
     const best = (rows: Activity[]) =>
-      winners(rows.flatMap((a) => this.records().get(a.activityId) ?? []));
+      winners(rows.flatMap((a) => this.personalBests(a, this.activeFor(a))));
     const now = best(current),
       before = best(previous);
     return {
       current,
       previous,
       summaries,
+      incomplete:
+        [...current, ...previous].some((r) => !hasTimes(r)) ||
+        this.s.busy() ||
+        !!this.s.current().message ||
+        !!this.s.previous().message,
+      distances: distanceBests([...current, ...previous]),
       max: Math.max(1, ...summaries.flatMap((s) => s.months)),
-      table: best([...current, ...previous]).map((e) => {
-        const same = (other: Effort) =>
-          e.timed === other.timed && e.target === other.target;
+      table: winners([...now, ...before]).map((e) => {
+        const same = (other: Effort) => effortKey(e) === effortKey(other);
         return { e, now: now.find(same), before: before.find(same) };
       }),
     };
@@ -203,19 +269,19 @@ export class HomeComponent {
     if (stats.fastest >= 0) {
       const best = a.laps[stats.fastest];
       lines.push(
-        'Je snelste ronde was nummer ' +
+        'Je snelste actieve ronde was nummer ' +
           best.lapNr +
           ' in ' +
-          clock(best.duration) +
+          num(best.duration, 3) +
           ' s. Dat is ' +
-          num(median(a.laps.map((l) => l.duration)) - best.duration, 2) +
-          ' s onder je mediaan.',
+          num(median(this.active().map((l) => l.duration)) - best.duration, 2) +
+          ' s onder je actieve mediaan.',
       );
     }
     const run = this.session().find((e) => e.target === 5000);
     if (run)
       lines.push(
-        'Je snelste 5 km liep van ronde ' +
+        'Je beste gemeten 5 km liep van ronde ' +
           a.laps[run.start].lapNr +
           ' tot en met ' +
           a.laps[run.end].lapNr +
@@ -286,34 +352,7 @@ export class HomeComponent {
           '.',
       );
     }
-    const peers = this.s
-      .rows()
-      .filter(
-        (p) =>
-          p.location === a.location &&
-          p.trackLength === a.trackLength &&
-          day(p) < day(a) &&
-          valid(p.medianTime),
-      )
-      .slice(0, 5);
-    if (peers.length && valid(a.medianTime)) {
-      const delta = a.medianTime - median(peers.map((p) => p.medianTime));
-      if (Math.abs(delta) < 0.005)
-        lines.push(
-          'Je mediane rondetijd evenaarde je referentie op deze baan.',
-        );
-      else
-        lines.push(
-          'Je mediane rondetijd was ' +
-            num(Math.abs(delta), 2) +
-            ' s ' +
-            (delta > 0 ? 'langzamer' : 'sneller') +
-            ' dan de referentie op deze baan (mediaan van ' +
-            peers.length +
-            ' eerdere trainingen).',
-        );
-    }
-    return lines;
+    return lines.slice(0, 3);
   });
   logs = computed(() =>
     this.s.rows().map((a) => this.s.readEntry(a.activityId).ratings),
@@ -337,6 +376,7 @@ export class HomeComponent {
     this.s.update({ ratings: { ...ratings, [id]: ratings[id] === n ? 0 : n } });
   }
   title(e: Effort) {
+    if (e.lapTarget) return e.target + ' × ' + e.activity.trackLength + ' m';
     return e.timed
       ? e.target / 60 + ' min'
       : e.target < 1000
@@ -350,6 +390,7 @@ export class HomeComponent {
       : '–';
   }
   reset() {
+    this.reference.set(null);
     this.saved.set('');
     this.range.set([0, 0]);
     this.cursor.set(0);
@@ -370,7 +411,7 @@ export class HomeComponent {
     this.cursor.set(b.start);
     if (label) this.label = label;
     setTimeout(() =>
-      document.getElementById('rondes')?.scrollIntoView({ block: 'start' }),
+      document.getElementById('rondes')?.scrollIntoView?.({ block: 'start' }),
     );
   }
   mark(start: boolean) {

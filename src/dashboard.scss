@@ -1233,3 +1233,125 @@ body {
     }
   }
 }
+
+.cad {
+  .lap-view.enlarged .plot {
+    height: clamp(300px, 56vh, 660px);
+  }
+  .lap-tools button[aria-pressed="true"] {
+    background: #cae9ef;
+    padding-inline: 10px;
+  }
+  .lap-tools button {
+    font-size: 13px;
+  }
+  .plot:focus-within {
+    outline: 2px solid var(--blue);
+    outline-offset: 3px;
+  }
+  .lap-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 13px;
+    margin: 12px 0 0;
+    color: var(--ink);
+  }
+  .lap-key span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .lap-key span::before {
+    content: "";
+    width: 16px;
+    height: 10px;
+    border-radius: 2px;
+    background: #d3edf0;
+    border: 1px solid #68a6ad;
+  }
+  .lap-key .rest::before {
+    background: #f8e6d6;
+    border-color: #c99866;
+  }
+  .lap-key .average::before,
+  .lap-key .trend::before {
+    height: 0;
+    border: none;
+    border-top: 2px dashed #385665;
+  }
+  .lap-key .trend::before {
+    border-top: 3px solid #67499a;
+  }
+  .best-lap {
+    color: #963d14;
+  }
+  .insight p {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  .season-goal progress {
+    accent-color: #087e88;
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin: 10px 0;
+  }
+  .season-goal h2 {
+    margin-bottom: 6px;
+  }
+  .season-goal form {
+    margin-block: 10px;
+  }
+  .table-wrap {
+    max-width: 100%;
+    overflow: auto;
+  }
+  .table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    text-align: right;
+  }
+  .table-wrap th,
+  .table-wrap td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .table-wrap td button {
+    min-width: 42px;
+  }
+  .table-wrap thead th {
+    position: sticky;
+    top: 0;
+    background: #edf8fb;
+    color: var(--fog);
+    font-size: 13px;
+  }
+  .table-wrap th:first-child {
+    text-align: left;
+  }
+  .ride-compare label {
+    margin-top: 14px;
+  }
+  .week-best {
+    border-top: 1px solid var(--line);
+  }
+  .week-best summary {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  @media (min-width: 940px) {
+    .dashboard:has(.enlarged) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dashboard:has(.enlarged) aside {
+      grid-area: auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding-top: 0;
+    }
+  }
+}

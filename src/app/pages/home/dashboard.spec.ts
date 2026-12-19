@@ -221,4 +221,58 @@ describe('Mijn IJstijden routes', () => {
     expect(screen().querySelector('tr.chosen')?.textContent).toContain('Jip');
     expect(screen().querySelectorAll('tbody tr')).toHaveLength(2);
   });
+
+  it('opens the winning laps and updates both screens after a manual pause', async () => {
+    localStorage.setItem('chipCode', JSON.stringify('AB-12345'));
+    const home = await harness.navigateByUrl('/progressie', HomeComponent);
+    const start = Date.parse('2026-12-17T10:00:00Z');
+    const ride = {
+      activityId: 17,
+      location: 'Haarlem',
+      startTime: new Date(start).toISOString(),
+      trackLength: 400,
+      lapCount: 6,
+      bestLap: { duration: 30 },
+      totalTrainingMinutes: 3.1,
+      laps: Array.from({ length: 6 }, (_, i) => ({
+        lapNr: i + 1,
+        duration: i ? 30 : 36,
+        speed: 40,
+        startTime: new Date(start + (i ? 6000 + i * 30000 : 0)).toISOString(),
+      })),
+    };
+    for (const side of ['current', 'previous']) {
+      http
+        .expectOne((r) => r.url.endsWith('/' + side + '/AB-12345'))
+        .flush({
+          type: side + 'SeasonActivities',
+          meta: { chipCode: 'AB-12345' },
+          data: side === 'previous' ? [] : [ride],
+        });
+    }
+    harness.detectChanges();
+    const target = '.record button[aria-label^="5 × 400 m"]';
+    const button = screen().querySelector<HTMLButtonElement>(target);
+    expect(button?.textContent).toContain('2:30,000');
+    button!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(home.s.selected()).toBe(17);
+    expect(home.range()).toEqual([1, 5]);
+    expect(home.session().some((e) => e.lapTarget && e.target === 5)).toBe(
+      true,
+    );
+    home.label = 'Pauze';
+    home.first = home.last = 3;
+    home.saveBlock();
+    harness.detectChanges();
+    expect(home.session().some((e) => e.lapTarget && e.target === 5)).toBe(
+      false,
+    );
+    expect(home.rolling().every((value) => value === null)).toBe(true);
+    await harness.navigateByUrl('/progressie', HomeComponent);
+    expect(screen().querySelector(target)).toBeNull();
+    expect(screen().querySelector('.week-best')).toBeTruthy();
+    expect(home.goalTotals().distance).toBe(2400);
+  });
 });
