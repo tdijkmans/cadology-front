@@ -478,7 +478,8 @@ test('Haarlem PostgreSQL pilot', async (t) => {
       });
       assert.equal((await status('day', '2026-03-29')).pending, 1);
       await db(
-        "update cadology.activity set due=now()-interval '1 day' where speedhive_id=999",
+        "update cadology.activity set due=$1::timestamptz-interval '1 day' where speedhive_id=999",
+        [now.toISOString()],
       );
       await run({ ...options, get: source });
       const result = (await leaderboard(
