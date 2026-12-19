@@ -79,11 +79,37 @@ export async function leaderboard(
   validate(input.mine == null || code(input.mine));
   const group = input.members ?? [];
   validate(Array.isArray(group) && group.length <= 50 && group.every(code));
+  const search = input.search ?? '';
+  validate(typeof search === 'string' && search.length <= 100);
+  validate(input.around == null || typeof input.around === 'boolean');
+  const favorites = input.favorites;
+  if (favorites != null) {
+    validate(
+      Array.isArray(favorites) &&
+        !group.length &&
+        favorites.length + Number(!!input.mine) <= 50 &&
+        favorites.every(
+          (key) => typeof key === 'string' && /^[a-f0-9]{32}$/.test(key),
+        ),
+    );
+  }
   const ids = await transponderIds(
     db,
     input.mine ? [...group, input.mine] : group,
   );
   const mine = input.mine ? ids.pop()! : '0';
+  // A stable public bookmark, independent of the display name. Never used for authorization.
+  const bookmark = "md5('mijn-ijstijden:' || transponder_id::text)";
+  if (favorites != null) {
+    const matches = favorites.length
+      ? await db(
+          `SELECT transponder_id::text AS id FROM cadology.board_names WHERE ${bookmark}=ANY($1::text[])`,
+          [favorites],
+        )
+      : [];
+    // Keep an empty or obsolete list scoped, even for an anonymous visitor.
+    ids.push(mine, ...matches.map((r) => r.id));
+  }
   const [location] = await db(
     'SELECT name,timezone FROM cadology.rink WHERE id=$1 AND enabled',
     [rink],
@@ -158,19 +184,33 @@ export async function leaderboard(
  SELECT rank() over(order by score ${order})::int rank,row_number() over(order by score ${order},transponder_id)::int pos,
  count(*) over()::int participants,score::float8,laps::int,metres::bigint,transponder_id
  FROM totals WHERE score IS NOT NULL
- ), self AS (SELECT rank FROM ranked WHERE transponder_id=$6)
- SELECT rank,pos,participants,score,laps,metres::float8,
- b.board_name AS name,transponder_id=$6 mine,array_position($5::bigint[],transponder_id) member
+ ), named AS (
+ SELECT ranked.*,b.board_name AS name,
+ CASE WHEN b.board_name IS NOT NULL THEN ${bookmark} END AS bookmark,
+ count(*) over(partition by lower(b.board_name))>1 AS duplicate,
+ transponder_id=$6 mine,array_position($5::bigint[],transponder_id) member,
+ ($8::text='' OR strpos(lower(b.board_name),lower($8))>0 OR
+   (b.board_name IS NOT NULL AND transponder_id=(SELECT cadology.lookup_transponder($8)))) IS TRUE AS matches
  FROM ranked LEFT JOIN cadology.board_names b USING(transponder_id)
- WHERE pos BETWEEN $7::int+1 AND $7::int+50 OR pos IN (1,10,25,100)
- OR transponder_id=$6 OR pos=(SELECT rank-1 FROM self) ORDER BY pos`,
-    [...args, offset],
+ ), numbered AS (
+ SELECT *,count(*) filter(where matches) over(order by pos)::int AS ordinal,
+ count(*) filter(where matches) over()::int AS found FROM named
+ ), self AS (SELECT rank,pos FROM numbered WHERE mine)
+ SELECT rank,pos,participants,score,laps,metres::float8,name,bookmark,duplicate,mine,member,found,
+ CASE WHEN $9::boolean AND EXISTS(SELECT FROM self) THEN abs(pos-(SELECT pos FROM self))<=5
+ ELSE matches AND ordinal BETWEEN $7::int+1 AND $7::int+50 END AS visible
+ FROM numbered
+ WHERE (matches AND ordinal BETWEEN $7::int+1 AND $7::int+50)
+ OR ($9::boolean AND abs(pos-(SELECT pos FROM self))<=5)
+ OR pos IN (1,10,25,100) OR mine OR pos=(SELECT rank-1 FROM self) ORDER BY pos`,
+    [...args, offset, search.trim(), !!input.around && !search.trim()],
   );
   const me = results.find((r) => r.mine);
   return {
     ...info,
     page,
     participants: results[0]?.participants ?? 0,
+    found: results[0]?.found ?? 0,
     me: me ?? null,
     targets: me
       ? results.filter(
@@ -179,7 +219,7 @@ export async function leaderboard(
             ([10, 25, 100].includes(r.pos) && r.pos < me.rank),
         )
       : [],
-    rows: results.filter((r) => r.pos > offset && r.pos <= offset + 50),
+    rows: results.filter((r) => r.visible),
   };
 }
 export async function serve(input: Record<string, any>, mode: string) {

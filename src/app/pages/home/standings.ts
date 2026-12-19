@@ -1,6 +1,14 @@
-import { RouterLink } from '@angular/router';
+import {
+  periods,
+  type Period,
+  shift,
+  localDate,
+  isDate,
+} from './standings-period';
+import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import {
   Component,
+  type OnInit,
   computed,
   effect,
   inject,
@@ -18,12 +26,14 @@ interface Rider {
   score: number;
   mine: boolean;
   member: number | null;
+  bookmark?: string;
+  duplicate?: boolean;
   name: string | null;
   laps: number;
   metres: number;
 }
 export function riderName(name: string | null, local?: string) {
-  return name?.trim() || local?.trim() || '—';
+  return name?.trim() ? name : local?.trim() || '—';
 }
 
 interface Point {
@@ -35,6 +45,8 @@ interface Board {
   me: Rider | null;
   targets: Rider[];
   participants: number;
+  found?: number;
+  scanned?: boolean;
   updated: string | null;
   partial: boolean;
   start: string;
@@ -94,25 +106,192 @@ export function gap(metric: Metric, me: number, target: number) {
   imports: [RouterLink],
   templateUrl: './standings.html',
 })
-export class Standings {
+export class Standings implements OnInit {
   compact = input(false);
   private http = inject(HttpClient);
   store = inject(TrainingStore);
-  periods = [
-    ['day', 'Dag'],
-    ['week', 'Week'],
-    ['month', 'Maand'],
-    ['season', 'Seizoen'],
-    ['custom', 'Eigen periode'],
-  ];
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  periods = Object.entries(periods);
   metrics = Object.entries(metrics);
+  metricName = metrics;
   metric = signal<Metric>('laps');
-  period = signal('week');
+  period = signal<Period>('week');
   date = signal(today());
   until = signal(today());
   max = today();
   page = signal(1);
-  private jumpToSelf = false;
+  view = signal<'top' | 'around' | 'favorites'>('top');
+  search = signal('');
+  typed = signal('');
+  queryChanged(value: string) {
+    this.typed.set(value);
+    if (!value && this.search()) this.find('');
+  }
+  favorites = signal(
+    read<{ key: string; name: string }[]>('cad.favorites', []),
+  );
+  notice = signal('');
+  shareUrl = signal('');
+  localDate = localDate;
+  next = computed(() =>
+    shift(this.period(), this.date(), this.until(), 1, this.max),
+  );
+  previous = computed(() =>
+    shift(this.period(), this.date(), this.until(), -1, this.max),
+  );
+  favoriteLimit = computed(() => (this.store.code() ? 49 : 50));
+  ngOnInit() {
+    if (this.compact()) return;
+    const params = this.route.snapshot.queryParams;
+    const shared = Object.keys(params).length > 0;
+    const settings = shared
+      ? params
+      : read<Record<string, string>>('cad.boardPrefs', {});
+    if (shared && settings['rinkId'] && settings['rinkId'] !== '2822') {
+      this.notice.set(
+        'Alleen Haarlem is beschikbaar. Je ziet het klassement van Haarlem.',
+      );
+      return;
+    }
+    const p = settings['period'],
+      m = settings['metric'];
+    if (typeof p === 'string' && Object.hasOwn(periods, p))
+      this.period.set(p as Period);
+    if (typeof m === 'string' && Object.hasOwn(metrics, m))
+      this.metric.set(m as Metric);
+    for (const [key, field] of [
+      ['date', this.date],
+      ['until', this.until],
+    ] as const) {
+      const value = settings[key];
+      if (typeof value === 'string' && isDate(value) && value <= this.max)
+        field.set(value);
+    }
+  }
+  publicParams() {
+    return {
+      rinkId: '2822',
+      period: this.period(),
+      date: this.date(),
+      metric: this.metric(),
+      ...(this.period() === 'custom' ? { until: this.until() } : {}),
+    };
+  }
+  async share() {
+    const url = new URL(
+      this.router.serializeUrl(
+        this.router.createUrlTree(['/klassement'], {
+          queryParams: this.publicParams(),
+        }),
+      ),
+      document.baseURI,
+    ).href;
+    this.shareUrl.set(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      this.notice.set(
+        'Openbare link gekopieerd. Persoonlijke filters blijven privé.',
+      );
+    } catch {
+      this.notice.set('Kopieer de openbare link hieronder.');
+    }
+  }
+  changePeriod(value: Period) {
+    if (value === 'custom') {
+      this.date.set(this.board()?.start ?? this.date());
+      this.until.set(this.board()?.end ?? this.max);
+    }
+    this.period.set(value);
+    this.change();
+  }
+  step(value: { date: string; until: string } | null) {
+    if (!value) return;
+    this.date.set(value.date);
+    this.until.set(value.until);
+    this.change();
+  }
+  change() {
+    this.reset();
+    if (!this.validDates()) return;
+    const params = this.publicParams();
+    // Regular periods follow the calendar on a new visit. Shared links pin the date.
+    try {
+      localStorage.setItem(
+        'cad.boardPrefs',
+        JSON.stringify(
+          this.period() === 'custom'
+            ? params
+            : { metric: this.metric(), period: this.period() },
+        ),
+      );
+    } catch {
+      this.notice.set('Voorkeuren opslaan is mislukt.');
+    }
+    void this.router.navigate(['/klassement'], {
+      queryParams: params,
+      replaceUrl: true,
+    });
+  }
+  validDates() {
+    return (
+      isDate(this.date()) &&
+      this.date() <= this.max &&
+      (this.period() !== 'custom' ||
+        (isDate(this.until()) &&
+          this.until() <= this.max &&
+          this.until() >= this.date() &&
+          Date.parse(this.until()) - Date.parse(this.date()) <= 365 * 86400000))
+    );
+  }
+  show(value: 'top' | 'around' | 'favorites', group = 'Iedereen') {
+    this.view.set(value);
+    this.group.set(group);
+    this.editing.set(false);
+    this.warning.set('');
+    this.typed.set('');
+    this.search.set('');
+    this.reset();
+  }
+  find(value: string) {
+    this.typed.set(value);
+    this.search.set(value.trim());
+    if (this.view() === 'around') this.view.set('top');
+    this.reset();
+  }
+  starred(key: string) {
+    return this.favorites().some((f) => f.key === key);
+  }
+  star(key: string, name: string) {
+    const list = this.favorites();
+    const next = this.starred(key)
+      ? list.filter((f) => f.key !== key)
+      : [...list, { key, name }];
+    if (next.length > this.favoriteLimit() && next.length > list.length) {
+      this.notice.set(
+        'Maximaal 50 transponders inclusief je eigen transponder. Verwijder eerst een favoriet.',
+      );
+      return;
+    }
+    try {
+      localStorage.setItem('cad.favorites', JSON.stringify(next));
+    } catch {
+      this.notice.set('Favorieten opslaan is mislukt.');
+      return;
+    }
+    this.favorites.set(next);
+    this.notice.set(
+      this.starred(key) ? 'Favoriet toegevoegd.' : 'Favoriet verwijderd.',
+    );
+    if (this.view() === 'favorites') this.page.set(1);
+  }
+  nearest = computed(() => {
+    const b = this.board();
+    return b?.me ? b.targets.find((r) => r.pos === b.me!.rank - 1) : undefined;
+  });
+  goals = computed(
+    () => this.board()?.targets?.filter((r) => r !== this.nearest()) ?? [],
+  );
   reload = signal(0);
   board = signal<Board | null>(null);
   message = signal('');
@@ -124,7 +303,7 @@ export class Standings {
   warning = signal('');
   points = signal<Point[]>([]);
   progress = signal(false);
-  progressError = signal(false);
+  progressMessage = signal('');
   score = score;
   gap = gap;
   time = computed(() => {
@@ -156,31 +335,44 @@ export class Standings {
     metric: this.metric(),
     mine: this.store.code() || undefined,
     members: this.members(),
+    favorites:
+      this.view() === 'favorites'
+        ? this.favorites().map((f) => f.key)
+        : undefined,
     refresh: this.reload(),
   }));
   constructor() {
     effect((cleanup) => {
       const data = this.filters();
       this.message.set('');
+      this.progress.set(false);
       this.board.set(null);
-      if (
-        !data.date ||
-        (data.period === 'custom' &&
-          (!data.until ||
-            data.date > data.until ||
-            Date.parse(data.until) - Date.parse(data.date) > 365 * 86400000))
-      ) {
+      if (!this.validDates()) {
         this.message.set('Kies een geldige periode van maximaal 366 dagen.');
         return;
       }
-      if (data.members.length > 50) {
+      if (data.favorites?.length === 0) {
+        this.message.set(
+          'Nog geen favorieten. Tik op een ster bij een rijder in de top.',
+        );
+        return;
+      }
+      if (
+        data.members.length > 50 ||
+        (data.favorites?.length ?? 0) > this.favoriteLimit()
+      ) {
         this.message.set('Selecteer maximaal 50 transponders.');
         return;
       }
       const request = this.http
         .post<Board>(
           environment.apiUrl + '/standings',
-          { ...data, page: this.page() },
+          {
+            ...data,
+            page: this.page(),
+            search: this.search(),
+            around: this.view() === 'around',
+          },
           { timeout: 20000 },
         )
         .subscribe({
@@ -190,14 +382,16 @@ export class Standings {
             else if (!b.updated)
               this.message.set('Er zijn nog geen trainingen gesynchroniseerd.');
             else {
-              this.board.set(b);
-              if (this.jumpToSelf)
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById('my-rank')
-                    ?.scrollIntoView({ block: 'center' }),
+              if (
+                (data.favorites || this.search() || this.view() === 'around') &&
+                b.found === undefined
+              ) {
+                this.message.set(
+                  'Deze selectie is nog niet beschikbaar. Probeer het later opnieuw.',
                 );
-              this.jumpToSelf = false;
+                return;
+              }
+              this.board.set(b);
             }
           },
           error: (e) =>
@@ -212,7 +406,7 @@ export class Standings {
     effect((cleanup) => {
       const data = this.filters();
       this.points.set([]);
-      this.progressError.set(false);
+      this.progressMessage.set('Verloop ophalen…');
       if (!this.progress() || !this.board()?.me) return;
       const request = this.http
         .post<{ points: Point[] }>(
@@ -221,8 +415,12 @@ export class Standings {
           { timeout: 25000 },
         )
         .subscribe({
-          next: (r) => this.points.set(r.points),
-          error: () => this.progressError.set(true),
+          next: (r) => {
+            this.points.set(r.points);
+            if (!r.points.length)
+              this.progressMessage.set('Nog geen posities voor deze periode.');
+          },
+          error: () => this.progressMessage.set('Verloop niet beschikbaar.'),
         });
       cleanup(() => request.unsubscribe());
     });
@@ -234,6 +432,8 @@ export class Standings {
     return riderName(r.name, r.mine ? this.store.code() : chip?.code);
   }
   reset() {
+    this.notice.set('');
+    this.shareUrl.set('');
     this.page.set(1);
     this.progress.set(false);
   }
@@ -261,7 +461,7 @@ export class Standings {
       return;
     }
     this.groups.set(list);
-    this.group.set(remove ? 'Iedereen' : name);
+    this.show('top', remove ? 'Iedereen' : name);
     this.editing.set(false);
     this.draft.set('');
     this.chosen.set([]);
@@ -269,16 +469,8 @@ export class Standings {
     this.reset();
   }
   move(page: number) {
+    this.progress.set(false);
     this.page.set(page);
     window.scrollTo(0, 0);
-  }
-  jump(pos: number) {
-    const page = Math.ceil(pos / 50);
-    if (this.page() === page)
-      document.getElementById('my-rank')?.scrollIntoView({ block: 'center' });
-    else {
-      this.jumpToSelf = true;
-      this.move(page);
-    }
   }
 }

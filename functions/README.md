@@ -76,3 +76,7 @@ Activity rows reference cadology.transponder by numeric ID. Codes are unique, tr
 The newest activity by start time and then Speedhive ID supplies the label across periods and rinks. Reading the same activity again can update or remove a name. Older pages cannot undo that change. While the source activity is hidden or incomplete its display value is withheld.
 
 The HMAC key is retained for existing exclusions. With no exclusions, the normal sync does not call the signing function. When exclusions exist the importer checks codes against them and fails closed on a missing or changed key. The reader never needs it. Include the private schema in encrypted backups, restrict backup access and test restores. Preserve that key when moving branches or databases.
+
+### Public standings filters
+
+POST a literal `search` (up to 100 characters) to match a board-name substring or exact code. Ranks and `participants` refer to the full selection. `found` counts search matches before paging. `around: true` without search returns up to five neighbours on each side of the selected rider, falling back to regular paging if absent. Rows include a stable public `bookmark` for local favorites and a `duplicate` label indicator. A bookmark is a public identifier, not a credential. Use `favorites` instead of `members` for a separate ranking of saved bookmarks plus optional `mine` (50 total). An empty list never selects everyone. Selections, searches and bookmarks are omitted from shared links.

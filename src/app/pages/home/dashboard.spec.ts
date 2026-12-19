@@ -2,6 +2,8 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { By } from '@angular/platform-browser';
+import { Standings } from './standings';
 import { vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { HomeComponent } from './home.component';
@@ -104,5 +106,119 @@ describe('Mijn IJstijden routes', () => {
     await harness.navigateByUrl('/', HomeComponent);
     board().flush(weekly);
     expect(home.a()?.activityId).toBe(8);
+  });
+
+  const standings = () =>
+    harness.routeDebugElement!.query(By.directive(Standings))
+      .componentInstance as Standings;
+  it('shares only public filters and prioritises them over local preferences', async () => {
+    localStorage.setItem(
+      'cad.boardPrefs',
+      JSON.stringify({ metric: 'speed', period: 'season' }),
+    );
+    localStorage.setItem('chipCode', JSON.stringify('BB-55'));
+    await harness.navigateByUrl(
+      '/klassement?rinkId=2822&period=day&date=2025-01-02&metric=distance',
+      HomeComponent,
+    );
+    http
+      .match((r) => r.url.includes('/BB-55'))
+      .forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));
+    const req = board();
+    expect(req.request.body).toMatchObject({
+      metric: 'distance',
+      period: 'day',
+      date: '2025-01-02',
+      mine: 'BB-55',
+    });
+    req.flush(weekly);
+    const ui = standings();
+    ui.show('top', 'Vrienden');
+    ui.find('AA-11');
+    harness.detectChanges();
+    const search = board();
+    expect(search.request.body).toMatchObject({
+      members: ['BB-55'],
+      search: 'AA-11',
+    });
+    search.flush({ ...weekly, found: 1 });
+    await ui.share();
+    expect(new URL(ui.shareUrl()).search).toBe(
+      '?rinkId=2822&period=day&date=2025-01-02&metric=distance',
+    );
+    expect(ui.shareUrl()).not.toContain('BB-55');
+    expect(ui.shareUrl()).not.toContain('AA-11');
+  });
+  it('keeps favorites separate and does not request everyone on an empty selection', async () => {
+    await harness.navigateByUrl('/klassement', HomeComponent);
+    const key = 'a'.repeat(32);
+    board().flush({
+      ...weekly,
+      found: 1,
+      rows: [{ ...weekly.rows[0], bookmark: key }],
+    });
+    harness.detectChanges();
+    screen().querySelector<HTMLButtonElement>('.star')!.click();
+    harness.detectChanges();
+    expect(localStorage.getItem('cad.chips')).toBeNull();
+    const ui = standings();
+    ui.show('favorites');
+    harness.detectChanges();
+    expect(board().request.body.favorites).toEqual([key]);
+    ui.star(key, 'Noord');
+    harness.detectChanges();
+    expect(screen().textContent).toContain('Nog geen favorieten');
+    http.expectNone((r) => r.url.endsWith('/standings'));
+  });
+  it('cancels stale requests and resets pages on changing selection', async () => {
+    await harness.navigateByUrl('/klassement', HomeComponent);
+    const old = board();
+    const ui = standings();
+    ui.page.set(2);
+    harness.detectChanges();
+    expect(old.cancelled).toBe(true);
+    const page = board();
+    ui.find('sneeuw');
+    harness.detectChanges();
+    expect(page.cancelled).toBe(true);
+    const req = board();
+    expect(req.request.body).toMatchObject({ page: 1, search: 'sneeuw' });
+    req.flush({ ...weekly, found: 0, rows: [] });
+    harness.detectChanges();
+    expect(screen().textContent).toContain('Geen resultaten');
+  });
+  it('shows the closest better score before distant targets and highlights a tie across pages', async () => {
+    localStorage.setItem('chipCode', JSON.stringify('BB-55'));
+    await harness.navigateByUrl('/klassement', HomeComponent);
+    http
+      .match((r) => r.url.includes('/BB-55'))
+      .forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));
+    board().flush(weekly);
+    const ui = standings();
+    ui.show('around');
+    harness.detectChanges();
+    const around = board();
+    expect(around.request.body.around).toBe(true);
+    const me = { rank: 50, pos: 51, name: 'Jip', mine: true, score: 42 };
+    around.flush({
+      ...weekly,
+      participants: 72,
+      found: 72,
+      me,
+      rows: [{ ...me, mine: false, pos: 50, name: 'Noor' }, me],
+      targets: [
+        { pos: 10, score: 150 },
+        { pos: 49, name: 'Sam', score: 43 },
+      ],
+    });
+    harness.detectChanges();
+    expect(screen().querySelector('.stand-me span')?.textContent).toContain(
+      'Sam',
+    );
+    expect(screen().querySelector('.stand-me span')?.textContent).toContain(
+      '2 rondes extra',
+    );
+    expect(screen().querySelector('tr.chosen')?.textContent).toContain('Jip');
+    expect(screen().querySelectorAll('tbody tr')).toHaveLength(2);
   });
 });
