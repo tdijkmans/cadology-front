@@ -127,6 +127,8 @@ export async function leaderboard(
  SELECT y,least($3::date,make_date(y,12,31)) last_day,greatest($2::date,make_date(y,1,1)) first_day
  FROM generate_series(extract(year from $2::date)::int,extract(year from $3::date)::int) y)
  SELECT (SELECT max(last_success) FROM cadology.sync_state WHERE rink_id=$1) updated,
+ (SELECT to_char(min(s.covered_from),'YYYY-MM-DD') FROM years
+ JOIN cadology.sync_state s ON s.year=years.y AND s.rink_id=$1) AS "coveredFrom",
  (SELECT version FROM cadology.current_version) version,
  (SELECT bool_and(coalesce(s.complete OR s.covered_from<years.first_day,false))
  FROM years LEFT JOIN cadology.sync_state s ON s.year=years.y AND s.rink_id=$1) scanned,

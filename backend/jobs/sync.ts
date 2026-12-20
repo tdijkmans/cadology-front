@@ -1,3 +1,4 @@
+import { registerLeiden } from './leiden.ts';
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { type Query } from '../db.ts';
@@ -15,6 +16,7 @@ type Options = {
   sleep?: (ms: number) => Promise<void>;
   limit?: number;
   backfill?: boolean;
+  leiden?: { retry: boolean; selected?: string; backfill: boolean };
   reconcile?: boolean;
 };
 const localDay = (now: Date, timezone: string) =>
@@ -57,8 +59,8 @@ async function discover(
     return { through: 0, done: true, size: 0 };
   }
   const length = page.location.trackLength;
-  if (!Number.isInteger(length) || length <= 0)
-    throw Error('Missing track length');
+  if (!Number.isInteger(length) || length !== rink.track_length_m)
+    throw Error('Unexpected track length');
   const rows = new Map();
   let earliest: string | null = null;
   for (const a of page.activities) {
@@ -114,9 +116,10 @@ async function discover(
  greatest($4::timestamptz,coalesce(ended,$4::timestamptz)+interval '15 minutes'),$4 FROM input
  LEFT JOIN devices d ON d.chip_code=input.code WHERE input.code IS NULL OR d.id IS NOT NULL
  ON CONFLICT(speedhive_id) DO UPDATE SET seen_at=$4,
+ rink_id=excluded.rink_id, track_length_m=excluded.track_length_m,
  started_at=excluded.started_at, ended_at=excluded.ended_at,transponder_id=excluded.transponder_id,
  status=case when excluded.transponder_id IS NULL or a.due='infinity' then 'hidden'
- when (a.started_at,a.ended_at,a.transponder_id) is distinct from (excluded.started_at,excluded.ended_at,excluded.transponder_id)
+ when a.rink_id<>excluded.rink_id or (a.started_at,a.ended_at,a.transponder_id) is distinct from (excluded.started_at,excluded.ended_at,excluded.transponder_id)
  or a.status='hidden' or (a.status='complete' and a.ended_at is null and a.synced_at<$4::timestamptz-interval '1 hour')
  then 'pending' else a.status end,
  attempts=case when a.ended_at is distinct from excluded.ended_at then 0 else a.attempts end,
@@ -235,6 +238,7 @@ export async function run({
   sleep = wait,
   limit = 50,
   backfill = false,
+  leiden,
   reconcile = false,
 }: Options) {
   const max = Math.min(50, limit);
@@ -265,7 +269,7 @@ export async function run({
   }
   if (control.blocked) throw Error('Provider paused: manual review required');
   const stop = new Error('Budget exhausted or paused');
-  async function request(path: string) {
+  async function request(path: string, registration = false) {
     if (used >= max || Date.now() >= deadline) throw stop;
     if (used) await sleep(2000 + Math.random() * 400);
     const reserved =
@@ -287,6 +291,15 @@ export async function run({
         !e.pause
       )
         throw e;
+      // A refused one-off probe is latched separately from regular imports.
+      if (
+        registration &&
+        [401, 403].includes(status) &&
+        e instanceof UpstreamError &&
+        !e.pause
+      )
+        throw e;
+      if (registration && !status) throw new UpstreamError(0, null);
       if (status === 404) throw e;
       if ([401, 403, 429, 503].includes(status) || ++failureStreak >= 3) {
         await db(
@@ -311,85 +324,109 @@ export async function run({
     }
   }
   try {
+    if (leiden && max >= 2) {
+      const [budget] = await db(`SELECT 1 FROM cadology.control WHERE
+        (resume_at IS NULL OR resume_at<=now()) AND (budget_day IS DISTINCT FROM current_date OR used<=4798)`);
+      if (budget)
+        await registerLeiden(
+          db,
+          (path) => request(path, true),
+          Number(localDay(now, 'Europe/Amsterdam').slice(0, 4)),
+          leiden.retry,
+          leiden.selected,
+        );
+    }
     const rinks = await db(
-      'SELECT * FROM cadology.rink WHERE enabled ORDER BY id',
+      `SELECT r.* FROM cadology.rink r WHERE enabled ORDER BY
+        (SELECT count(*) FROM cadology.activity a WHERE a.rink_id=r.id AND status IN ('pending','retry')),r.id`,
     );
-    for (const rink of rinks) {
-      const today = localDay(now, rink.timezone);
-      const year = Number(today.slice(0, 4));
-      const years = [year];
-      if (backfill || today.slice(5, 7) < '07') years.push(year - 1);
-      if (backfill && today.slice(5, 7) < '07') years.push(year - 2);
-      for (const y of years) {
-        if (y !== year && !(await room())) continue;
-        const list = async (offset: number, checkpoint = true) =>
-          discover(
-            db,
-            rink,
-            y,
-            offset,
-            await request(listPath(rink.speedhive_id, y, offset)),
-            now,
-            checkpoint,
-          );
-        const state = async () =>
-          (
-            await db(
-              'SELECT * FROM cadology.sync_state WHERE rink_id=$1 AND year=$2',
-              [rink.id, y],
-            )
-          )[0];
-        const previous = await state();
-        if (
-          y === year ||
-          !previous ||
-          reconcile ||
-          (previous.page_offset === 0 && !previous.complete)
-        ) {
-          let batch = await list(0);
-          // Catch up after a busy interval before spending calls on older sessions.
-          let offset = 0;
-          const cutoff = previous
-            ? Date.parse(previous.last_success) - 900000
-            : 0;
-          while (
-            y === year &&
-            previous &&
-            !batch.done &&
-            batch.through >= cutoff &&
-            used < Math.min(10, max)
-          ) {
-            offset += Math.max(1, batch.size - 10);
-            batch = await list(offset, false);
-          }
-          if (
-            y === year &&
-            previous &&
-            !batch.done &&
-            batch.through >= cutoff
-          ) {
-            await db(
-              'UPDATE cadology.sync_state SET complete=false,covered_from=NULL,page_offset=0 WHERE rink_id=$1 AND year=$2',
-              [rink.id, y],
+    // Refresh all heads before advancing any historical cursor.
+    for (const live of [true, false]) {
+      for (const rink of rinks) {
+        const history = rink.city === 'Leiden' ? !!leiden?.backfill : backfill;
+        if (!live && !history) continue;
+        const today = localDay(now, rink.timezone);
+        const year = Number(today.slice(0, 4));
+        const years = [year];
+        if (!live) years.push(year - 1);
+        if (!live && today.slice(5, 7) < '07') years.push(year - 2);
+        for (const y of years) {
+          if (y !== year && !(await room())) continue;
+          const list = async (offset: number, checkpoint = true) =>
+            discover(
+              db,
+              rink,
+              y,
+              offset,
+              await request(listPath(rink.speedhive_id, y, offset)),
+              now,
+              checkpoint,
             );
+          const state = async () =>
+            (
+              await db(
+                'SELECT * FROM cadology.sync_state WHERE rink_id=$1 AND year=$2',
+                [rink.id, y],
+              )
+            )[0];
+          const previous = await state();
+          if (
+            live ||
+            (y !== year &&
+              (!previous ||
+                reconcile ||
+                (previous.page_offset === 0 && !previous.complete)))
+          ) {
+            const firstCall = used;
+            let batch = await list(0);
+            // Catch up after a busy interval before spending calls on older sessions.
+            let offset = 0;
+            const cutoff = previous
+              ? Date.parse(previous.last_success) - 900000
+              : 0;
+            while (
+              y === year &&
+              previous &&
+              !batch.done &&
+              batch.through >= cutoff &&
+              used - firstCall < 10 &&
+              used < max - (rinks.length - 1)
+            ) {
+              offset += Math.max(1, batch.size - 10);
+              batch = await list(offset, false);
+            }
+            if (
+              y === year &&
+              previous &&
+              !batch.done &&
+              batch.through >= cutoff
+            ) {
+              await db(
+                'UPDATE cadology.sync_state SET complete=false,covered_from=NULL,page_offset=0 WHERE rink_id=$1 AND year=$2',
+                [rink.id, y],
+              );
+            }
           }
-        }
-        const checkpoint = await state();
-        if (
-          checkpoint.page_offset &&
-          (backfill || reconcile) &&
-          (await room())
-        ) {
-          const offset = checkpoint.page_offset;
-          await list(offset);
+          if (live) continue;
+          const checkpoint = await state();
+          if (checkpoint.page_offset && (await room())) {
+            const offset = checkpoint.page_offset;
+            await list(offset);
+          }
         }
       }
     }
+    // Alternate venues within each priority tier. Spare slots go to any remaining work.
     const rows = await db(
-      `SELECT a.id,a.speedhive_id,a.started_at,a.attempts,a.track_length_m FROM cadology.activity a JOIN cadology.rink r ON r.id=a.rink_id
+      `WITH ready AS (
+      SELECT a.id,a.rink_id,a.speedhive_id,a.started_at,a.attempts,a.track_length_m,
+      CASE WHEN status='complete' THEN 2 WHEN a.started_at >= $1::timestamptz-interval '2 days' THEN 0 ELSE 1 END tier
+      FROM cadology.activity a JOIN cadology.rink r ON r.id=a.rink_id
  WHERE r.enabled AND (a.status IN ('pending','retry') OR ($3 AND status='complete' AND
  a.started_at>=$1::timestamptz-interval '2 days' AND a.synced_at<$1::timestamptz-interval '12 hours')) AND a.due<=$1 AND a.transponder_id IS NOT NULL
- ORDER BY (status='complete'),a.started_at DESC LIMIT $2`,
+ )
+ SELECT * FROM ready ORDER BY tier,
+ row_number() OVER (PARTITION BY tier,rink_id ORDER BY started_at DESC,id),rink_id LIMIT $2`,
       [now.toISOString(), max - used, reconcile],
     );
     for (const a of rows) {
@@ -450,5 +487,20 @@ export async function run({
     count(*) FILTER(WHERE status='failed')::int failed,
     count(*) FILTER(WHERE transponder_id IS NULL AND status<>'hidden')::int AS missing_codes
     FROM cadology.activity`);
-  return { requests: used, errors, denied, incomplete, throttled, ...counts };
+  const byRink = await db(`SELECT r.city, max(a.synced_at) AS latest_detail,
+    count(*) FILTER(WHERE a.status IN ('pending','retry'))::int queued,
+    count(*) FILTER(WHERE a.status='failed')::int failed,
+    count(*) FILTER(WHERE a.status='hidden')::int hidden,
+    (SELECT json_agg(json_build_object('year',year,'offset',page_offset,'total',last_count,'complete',complete,'coveredFrom',covered_from) ORDER BY year DESC)
+      FROM cadology.sync_state WHERE rink_id=r.id) AS coverage
+    FROM cadology.rink r LEFT JOIN cadology.activity a ON a.rink_id=r.id WHERE r.enabled GROUP BY r.id ORDER BY r.id`);
+  return {
+    byRink,
+    requests: used,
+    errors,
+    denied,
+    incomplete,
+    throttled,
+    ...counts,
+  };
 }

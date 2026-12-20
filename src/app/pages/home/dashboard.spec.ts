@@ -13,6 +13,17 @@ describe('Mijn IJstijden routes', () => {
   let harness: RouterTestingHarness;
   const screen = () => harness.routeNativeElement!;
   const board = () => http.expectOne((r) => r.url.endsWith('/standings'));
+  const venues = () => {
+    http
+      .expectOne((r) => r.url.endsWith('/rinks'))
+      .flush({
+        rinks: [
+          { id: 2822, city: 'Haarlem', track_length_m: 400 },
+          { id: 999, city: 'Leiden', track_length_m: 250 },
+        ],
+      });
+    harness.detectChanges();
+  };
   const weekly = {
     rows: [{ rank: 1, pos: 1, score: 42, name: 'Noord', mine: false }],
     updated: '2026-12-17T17:00:00Z',
@@ -48,6 +59,7 @@ describe('Mijn IJstijden routes', () => {
     expect(screen().textContent).toContain('Voorlopige stand');
     expect(screen().querySelector('form')).toBeTruthy();
     await harness.navigateByUrl('/klassement', HomeComponent);
+    venues();
     board().flush(weekly);
     harness.detectChanges();
     expect(screen().textContent).toContain('Noord');
@@ -111,6 +123,55 @@ describe('Mijn IJstijden routes', () => {
   const standings = () =>
     harness.routeDebugElement!.query(By.directive(Standings))
       .componentInstance as Standings;
+  it('loads the shared rink directly and persists the next choice', async () => {
+    await harness.navigateByUrl(
+      '/klassement?rinkId=999&period=day',
+      HomeComponent,
+    );
+    http.expectNone((r) => r.url.endsWith('/standings'));
+    venues();
+    const req = board();
+    expect(req.request.body.rinkId).toBe(999);
+    expect(standings().publicParams().rinkId).toBe('999');
+    expect(screen().textContent).toContain('Leiden · 250 m');
+    screen()
+      .querySelector<HTMLButtonElement>('[aria-label="IJsbaan"] button')!
+      .click();
+    harness.detectChanges();
+    expect(req.cancelled).toBe(true);
+    expect(board().request.body.rinkId).toBe(2822);
+    expect(JSON.parse(localStorage.getItem('cad.boardPrefs')!).rinkId).toBe(
+      '2822',
+    );
+  });
+  it('restores Leiden on a regular visit and shows its scan boundary', async () => {
+    localStorage.setItem(
+      'cad.boardPrefs',
+      JSON.stringify({ rinkId: '999', period: 'season' }),
+    );
+    await harness.navigateByUrl('/klassement', HomeComponent);
+    venues();
+    const req = board();
+    expect(req.request.body.rinkId).toBe(999);
+    req.flush({
+      ...weekly,
+      scanned: false,
+      coveredFrom: '2026-10-01',
+      start: '2026-07-01',
+      end: '2026-12-19',
+    });
+    harness.detectChanges();
+    expect(screen().textContent).toContain('Teruggezocht tot 1 okt');
+    expect(
+      screen().querySelector('[aria-label="Klassement Leiden"]'),
+    ).toBeTruthy();
+  });
+  it('falls back explicitly when a shared rink no longer exists', async () => {
+    await harness.navigateByUrl('/klassement?rinkId=123', HomeComponent);
+    venues();
+    expect(board().request.body.rinkId).toBe(2822);
+    expect(screen().textContent).toContain('niet beschikbaar');
+  });
   it('shares only public filters and prioritises them over local preferences', async () => {
     localStorage.setItem(
       'cad.boardPrefs',
@@ -121,6 +182,7 @@ describe('Mijn IJstijden routes', () => {
       '/klassement?rinkId=2822&period=day&date=2025-01-02&metric=distance',
       HomeComponent,
     );
+    venues();
     http
       .match((r) => r.url.includes('/BB-55'))
       .forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));
@@ -151,6 +213,7 @@ describe('Mijn IJstijden routes', () => {
   });
   it('keeps favorites separate and does not request everyone on an empty selection', async () => {
     await harness.navigateByUrl('/klassement', HomeComponent);
+    venues();
     const key = 'a'.repeat(32);
     board().flush({
       ...weekly,
@@ -172,6 +235,7 @@ describe('Mijn IJstijden routes', () => {
   });
   it('cancels stale requests and resets pages on changing selection', async () => {
     await harness.navigateByUrl('/klassement', HomeComponent);
+    venues();
     const old = board();
     const ui = standings();
     ui.page.set(2);
@@ -190,6 +254,7 @@ describe('Mijn IJstijden routes', () => {
   it('shows the closest better score before distant targets and highlights a tie across pages', async () => {
     localStorage.setItem('chipCode', JSON.stringify('BB-55'));
     await harness.navigateByUrl('/klassement', HomeComponent);
+    venues();
     http
       .match((r) => r.url.includes('/BB-55'))
       .forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));

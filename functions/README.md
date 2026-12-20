@@ -1,6 +1,6 @@
-# Cadology API and Haarlem pilot
+# Cadology API and rink pilots
 
-The Angular app calls a DigitalOcean web function. Personal training endpoints continue to read Speedhive directly. Standings read only PostgreSQL. Jobs run in GitHub Actions. Only IJsbaan Haarlem (2822, 400 m) is enabled. No object storage, separate API server or Prisma deployment is required.
+The Angular app calls a DigitalOcean web function. Personal training endpoints continue to read Speedhive directly. Standings read only PostgreSQL. Jobs run in GitHub Actions. IJsbaan Haarlem (2822, 400 m) is the default rink. IJshal De Vliet (Leiden, 250 m) appears in the full standings after verification. No object storage, separate API server or Prisma deployment is required.
 
 ## Local verification
 
@@ -36,7 +36,14 @@ Tests use synthetic Speedhive results and an isolated PostgreSQL engine (PGlite)
 
 3. Review the migration and permissions. Merging backend changes into main or manually running Cadology function on main tests, applies each outstanding migration in its own transaction when configured, and deploys the function. To run locally with a direct URL in the environment use `bash database/migrate.sh`. Without database configuration personal routes still work. Standings return 503 when reader credentials are absent.
 4. Verify GET /rinks and GET /rinks/2822/status. Verify access rights, permitted collection and reuse, retention, privacy notice and source limits before triggering any import. No real data is fetched during CI.
-5. Manually run Haarlem standings on main with pilot. This runs one bounded batch, including discovery of up to 100 activities on the latest page per relevant calendar year. Only enable the repository variable HAARLEM_SYNC=true for ongoing imports after checking the results. HAARLEM_BACKFILL=true additionally walks older pages for the current and previous seasons by calendar year. This can include months before the prior season. Check Actions and Neon usage, including storage, egress and compute. Disable HAARLEM_SYNC to stop scheduled imports. Manual runs still work.
+5. Run IJstijden standings on main with pilot. HAARLEM_SYNC=true remains the master schedule switch for compatibility. Both rinks share one worker and budget.
+
+## Leiden rollout
+
+- The first import after migration 006 with available budget makes one discovery attempt via the existing Speedhive client. It matches one Leiden or De Vliet location of 250 m and verifies its ID, name, length and nonempty activity page before registration. No sample sessions are stored by this probe. Check the Actions log for “Verified Leiden” and GET /rinks. Rink buttons use the returned IDs. The home preview stays on Haarlem.
+- A refused or ambiguous catalogue does not repeatedly trigger lookups. Review the warning. If needed, set the Actions variable LEIDEN_LOCATION_ID to the verified numeric Speedhive ID, then run register-leiden on main. This skips only the catalogue step. A refused registration probe without Retry-After leaves the other rink running. Existing provider-wide pauses still apply to normal requests.
+- Check several scheduled runs and the per-city byRink entries before enabling LEIDEN_BACKFILL=true. Until then Leiden reads the latest page and live catch-up only. HAARLEM_BACKFILL controls Haarlem separately. Switching off a flag stops fetching more historical pages, including during nightly reconciliation. Already queued work drains normally. The manual backfill action explicitly enables Haarlem for one run and respects the Leiden flag.
+- The worker reads both live feeds first. Rinks with fewer queued items get first access to historical pages. Details alternate between rinks within each priority tier (last 48 hours, older, rechecks). An empty queue yields its slots to the other rink. No per-rink request multiplier is applied.
 
 ## Jobs and operations
 
