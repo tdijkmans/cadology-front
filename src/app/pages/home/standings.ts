@@ -20,6 +20,13 @@ import { environment } from '../../../environments/environment';
 import { read, TrainingStore } from './training-store';
 import { clock, num } from './analysis';
 
+interface Rink {
+  id: number;
+  city: string;
+  track_length_m: number;
+}
+const haarlem: Rink = { id: 2822, city: 'Haarlem', track_length_m: 400 };
+
 interface Rider {
   rank: number;
   pos: number;
@@ -47,6 +54,7 @@ interface Board {
   participants: number;
   found?: number;
   scanned?: boolean;
+  coveredFrom?: string | null;
   updated: string | null;
   partial: boolean;
   start: string;
@@ -141,6 +149,13 @@ export class Standings implements OnInit {
     shift(this.period(), this.date(), this.until(), -1, this.max),
   );
   favoriteLimit = computed(() => (this.store.code() ? 49 : 50));
+  rinks = signal<Rink[]>([haarlem]);
+  rink = signal(haarlem);
+  resolving = signal(false);
+  selectRink(rink: Rink) {
+    this.rink.set(rink);
+    this.change();
+  }
   ngOnInit() {
     if (this.compact()) return;
     const params = this.route.snapshot.queryParams;
@@ -148,12 +163,45 @@ export class Standings implements OnInit {
     const settings = shared
       ? params
       : read<Record<string, string>>('cad.boardPrefs', {});
-    if (shared && settings['rinkId'] && settings['rinkId'] !== '2822') {
-      this.notice.set(
-        'Alleen Haarlem is beschikbaar. Je ziet het klassement van Haarlem.',
-      );
-      return;
-    }
+    const requested = settings['rinkId'];
+    this.resolving.set(!!requested && requested !== String(haarlem.id));
+    this.http
+      .get<{ rinks: Rink[] }>(environment.apiUrl + '/rinks', { timeout: 10000 })
+      .subscribe({
+        next: (result) => {
+          const available = Array.isArray(result?.rinks)
+            ? result.rinks.filter(
+                (r) =>
+                  Number.isSafeInteger(r?.id) &&
+                  r.id > 0 &&
+                  r.city &&
+                  r.track_length_m > 0,
+              )
+            : [];
+          if (available.length) this.rinks.set(available);
+          const selected = this.rinks().find((r) => String(r.id) === requested);
+          if (
+            this.resolving() ||
+            !this.rinks().some((r) => r.id === this.rink().id)
+          )
+            this.rink.set(
+              selected ??
+                this.rinks().find((r) => r.id === haarlem.id) ??
+                this.rinks()[0],
+            );
+          if (requested && !selected)
+            this.notice.set(
+              'Deze baan is niet beschikbaar. Je ziet ' +
+                this.rink().city +
+                '.',
+            );
+          this.resolving.set(false);
+        },
+        error: () => {
+          this.notice.set('Banen ophalen mislukt. Je ziet Haarlem.');
+          this.resolving.set(false);
+        },
+      });
     const p = settings['period'],
       m = settings['metric'];
     if (typeof p === 'string' && Object.hasOwn(periods, p))
@@ -171,7 +219,7 @@ export class Standings implements OnInit {
   }
   publicParams() {
     return {
-      rinkId: '2822',
+      rinkId: String(this.rink().id),
       period: this.period(),
       date: this.date(),
       metric: this.metric(),
@@ -222,7 +270,11 @@ export class Standings implements OnInit {
         JSON.stringify(
           this.period() === 'custom'
             ? params
-            : { metric: this.metric(), period: this.period() },
+            : {
+                rinkId: params.rinkId,
+                metric: this.metric(),
+                period: this.period(),
+              },
         ),
       );
     } catch {
@@ -328,7 +380,7 @@ export class Standings implements OnInit {
     ];
   });
   filters = computed(() => ({
-    rinkId: 2822,
+    rinkId: this.rink().id,
     period: this.period(),
     date: this.date(),
     until: this.until(),
@@ -347,6 +399,7 @@ export class Standings implements OnInit {
       this.message.set('');
       this.progress.set(false);
       this.board.set(null);
+      if (this.resolving()) return;
       if (!this.validDates()) {
         this.message.set('Kies een geldige periode van maximaal 366 dagen.');
         return;
@@ -397,7 +450,9 @@ export class Standings implements OnInit {
           error: (e) =>
             this.message.set(
               e.status === 503
-                ? 'De synchronisatie voor Haarlem is nog niet ingesteld.'
+                ? 'De synchronisatie voor ' +
+                    this.rink().city +
+                    ' is nog niet ingesteld.'
                 : 'Laden mislukt. Controleer je selectie en probeer opnieuw.',
             ),
         });

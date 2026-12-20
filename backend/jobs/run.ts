@@ -17,17 +17,29 @@ try {
   } else {
     const backfill =
       action === 'backfill' ||
-      (action === 'scheduled' && env.BACKFILL === 'true');
+      (['scheduled', 'reconcile'].includes(action) && env.BACKFILL === 'true');
     const reconcile =
       action === 'reconcile' ||
       (action === 'scheduled' && new Date().getUTCHours() === 2);
     console.log(
-      await run({
-        db,
-        backfill,
-        reconcile,
-        limit: action === 'pilot' ? 50 : undefined,
-      }),
+      JSON.stringify(
+        await run({
+          leiden: {
+            retry: action === 'register-leiden',
+            selected: env.LEIDEN_LOCATION_ID,
+            backfill:
+              env.LEIDEN_BACKFILL === 'true' &&
+              action !== 'pilot' &&
+              action !== 'register-leiden',
+          },
+          db,
+          backfill,
+          reconcile,
+          limit: action === 'pilot' ? 50 : undefined,
+        }),
+        null,
+        2,
+      ),
     );
   }
 } catch (error) {

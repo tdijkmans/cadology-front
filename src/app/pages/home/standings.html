@@ -67,7 +67,11 @@
       <button class="link" (click)="reload.set(reload() + 1)">
         ↻ Vernieuwen
       </button>
-      <button class="link" [disabled]="!validDates()" (click)="share()">
+      <button
+        class="link"
+        [disabled]="resolving() || !validDates()"
+        (click)="share()"
+      >
         Link delen
       </button>
     </div>
@@ -85,7 +89,21 @@
   }
   <section class="stand-panel rank-list">
     <div class="row wrap">
-      <h2>Haarlem · 400 m</h2>
+      @if (resolving()) {
+        <span role="status">IJsbaan ophalen…</span>
+      } @else {
+        <div class="stand-tabs" role="group" aria-label="IJsbaan">
+          @for (venue of rinks(); track venue.id) {
+            <button
+              type="button"
+              [attr.aria-pressed]="rink().id === venue.id"
+              (click)="selectRink(venue)"
+            >
+              {{ venue.city }} · {{ venue.track_length_m }} m
+            </button>
+          }
+        </div>
+      }
       <div class="stand-tabs" aria-label="Periode">
         @for (p of periods; track p[0]) {
           <button
@@ -319,6 +337,9 @@
             ><strong>Voorlopige stand.</strong>
             @if (b.scanned === false) {
               Deze periode is nog niet volledig opgehaald.
+              @if (b.coveredFrom && b.coveredFrom > b.start && b.coveredFrom <= b.end) {
+                Teruggezocht tot {{ localDate(b.coveredFrom) }}.
+              }
             }
             @if (b.pending) {
               Nog {{ b.pending }} niet verwerkt.
@@ -382,7 +403,7 @@
         >
       }
       @if (b.rows.length) {
-        <table aria-label="Klassement Haarlem">
+        <table [attr.aria-label]="'Klassement ' + rink().city">
           <thead>
             <tr>
               <th>Plek</th>

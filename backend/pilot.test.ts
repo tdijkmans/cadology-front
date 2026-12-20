@@ -157,6 +157,153 @@ test('Haarlem PostgreSQL pilot', async (t) => {
     },
   );
   const options = { db, get, now, sleep };
+  await pg.exec(
+    readFileSync(
+      new URL('../database/migrations/006_leiden.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  const deVliet = {
+    id: 999,
+    name: 'IJshal De Vliet - Leiden',
+    country: 'NL',
+    trackLength: 250,
+  };
+  const leiden = { retry: false, backfill: false };
+  await t.test(
+    'refused catalogue is attempted once and never blocks Haarlem; ambiguity fails closed',
+    async () => {
+      await db('BEGIN');
+      try {
+        await db('SET LOCAL ROLE cadology_sync');
+        let probes = 0;
+        const source = async (path: string) => {
+          if (path !== '/locations') return list([]);
+          probes++;
+          throw new UpstreamError(401, null);
+        };
+        assert.equal(
+          (await run({ ...options, leiden, get: source })).requests,
+          2,
+        );
+        assert.equal(
+          (await run({ ...options, leiden, get: source })).requests,
+          1,
+        );
+        assert.equal(probes, 1);
+        await run({
+          ...options,
+          leiden: { ...leiden, retry: true },
+          get: async (path) =>
+            path === '/locations'
+              ? { locations: [deVliet, { ...deVliet, id: 998 }] }
+              : list([]),
+        });
+        await run({
+          ...options,
+          leiden: { ...leiden, retry: true, selected: '999' },
+          get: async (path) =>
+            path.startsWith('/locations/999/')
+              ? { ...list(), location: { ...deVliet, trackLength: 400 } }
+              : list([]),
+        });
+        assert.equal((await db('SELECT * FROM cadology.rink')).length, 1);
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test(
+    'two live heads before history, balanced details, separate distance and Leiden backfill toggle',
+    async () => {
+      await db('BEGIN');
+      try {
+        await db('SET LOCAL ROLE cadology_sync');
+        const calls: string[] = [];
+        const source = async (path: string) => {
+          calls.push(path);
+          if (path === '/locations')
+            return {
+              locations: [{ ...deVliet, id: 998, trackLength: 400 }, deVliet],
+            };
+          if (!path.startsWith('/locations/')) return get(path);
+          if (path.includes('year=2025')) return list([]);
+          const second = path.startsWith('/locations/999/');
+          const data = [1, 2, 3].map((n) =>
+            ride(
+              n + (second ? 10 : 0),
+              'A',
+              second ? '2026-12-17T09:00Z' : '2026-12-17T10:00Z',
+            ),
+          );
+          return {
+            ...list(data),
+            location: second ? deVliet : list().location,
+            activityCount: 200,
+          };
+        };
+        const result = await run({ ...options, get: source, leiden, limit: 8 });
+        assert.equal(result.requests, 8);
+        assert.equal(result.byRink.length, 2);
+        assert.deepEqual(
+          calls.slice(2, 4).map((p) => p.split('/')[2]),
+          ['999', '2822'],
+        );
+        assert.deepEqual(
+          calls.slice(4).map((p) => p.split('/')[3]),
+          ['11', '1', '12', '2'],
+        );
+        await db('SET LOCAL ROLE cadology_reader');
+        for (const [rinkId, distance] of [
+          [999, 1000],
+          [2822, 1600],
+        ]) {
+          const board = (await leaderboard(
+            db,
+            { rinkId, metric: 'distance' },
+            'board',
+            now,
+          )) as any;
+          assert.equal(board.rows[0].score, distance);
+          assert.equal(board.partial, true);
+        }
+        await db('SET LOCAL ROLE cadology_sync');
+        calls.length = 0;
+        await run({
+          ...options,
+          leiden,
+          get: source,
+          backfill: true,
+          reconcile: true,
+        });
+        assert.equal(
+          calls.filter((p) => p.startsWith('/locations/999/')).length,
+          1,
+        );
+        assert.ok(
+          calls.some(
+            (p) => p.startsWith('/locations/2822/') && p.includes('offset=1&'),
+          ),
+        );
+        calls.length = 0;
+        await run({
+          ...options,
+          leiden: { ...leiden, backfill: true },
+          get: source,
+          limit: 3,
+        });
+        assert.ok(
+          calls.some(
+            (p) => p.startsWith('/locations/999/') && p.includes('offset=1&'),
+          ),
+        );
+        assert.equal(calls.includes('/locations'), false);
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+
   await t.test('checkpoint, resume and unchanged sessions', async () => {
     assert.equal((await run({ ...options, limit: 2 })).requests, 2);
     assert.equal((await run(options)).requests, 5);
@@ -515,7 +662,7 @@ test('Haarlem PostgreSQL pilot', async (t) => {
         ).length,
         100,
       );
-      await run({ ...options, get: page, reconcile: true });
+      await run({ ...options, get: page, reconcile: true, backfill: true });
       assert.equal(
         (
           await db(
