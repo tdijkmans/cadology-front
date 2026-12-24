@@ -77,6 +77,39 @@ describe('Mijn IJstijden routes', () => {
     harness.detectChanges();
     expect(screen().textContent).toContain('nog geen resultaten');
   });
+  it('plots recent distances from oldest to newest across rink lengths', async () => {
+    localStorage.setItem('chipCode', JSON.stringify('AA-11'));
+    await harness.navigateByUrl('/', HomeComponent);
+    for (const side of ['current', 'previous']) {
+      http
+        .expectOne((r) => r.url.endsWith('/' + side + '/AA-11'))
+        .flush({
+          type: side + 'SeasonActivities',
+          meta: { chipCode: 'AA-11' },
+          data:
+            side === 'previous'
+              ? []
+              : [250, 400].map((trackLength, i) => ({
+                  activityId: i + 1,
+                  location: 'Baan',
+                  trackLength,
+                  lapCount: 4,
+                  bestLap: {},
+                  laps: [],
+                  startTime: '2026-12-0' + (i + 1),
+                })),
+        });
+    }
+    harness.detectChanges();
+    board().flush(weekly);
+    harness.detectChanges();
+    const bars = screen().querySelectorAll<HTMLElement>('.spark i');
+    expect(Array.from(bars, (bar) => bar.style.height)).toEqual([
+      '62.5%',
+      '100%',
+    ]);
+    expect(bars[0].title).toContain('1,00 km');
+  });
   it('selects by activity ID on entry and never presents the latest workout for an unknown ID', async () => {
     localStorage.setItem('chipCode', JSON.stringify('AB-12345'));
     const home = await harness.navigateByUrl('/trainingen/7', HomeComponent);
@@ -105,6 +138,7 @@ describe('Mijn IJstijden routes', () => {
     harness.detectChanges();
     expect(screen().querySelector('.hero h2')?.textContent).toContain('Baan 7');
     expect(screen().querySelectorAll('nav a')).toHaveLength(4);
+    expect(screen().querySelector('.spark')).toBeNull();
     expect(screen().textContent).toContain('Techniek beoordelen');
     await harness.navigateByUrl('/trainingen/999', HomeComponent);
     expect(screen().textContent).toContain('Training niet gevonden');

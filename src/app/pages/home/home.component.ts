@@ -68,6 +68,16 @@ export class HomeComponent {
       ? ride
       : undefined;
   });
+  recentDistances = computed(() => {
+    const rides = this.s.rows().slice(0, 10).reverse();
+    const distances = rides.map(metres);
+    if (distances.includes(0)) return [];
+    const peak = Math.max(...distances);
+    return rides.map((ride, index) => ({
+      height: (100 * distances[index]) / peak,
+      label: this.date(ride) + ' · ' + this.km(ride) + ' km',
+    }));
+  });
   nav = [
     { name: 'Overzicht', url: '/', path: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
     {

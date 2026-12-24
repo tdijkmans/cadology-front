@@ -1,35 +1,24 @@
 @use "sass:color";
 @use "variables.scss" as *;
-/* You can add global styles to this file, and also import other style files */
 
-// Colors
 :root {
-  --primary-color: #ff4500;
-  /* Bright, sporty orange-red */
-  --secondary-color: #1e90ff;
-  /* Vivid blue for highlights */
-  --background-color: #f4f4f9;
-  /* Light gray background for contrast */
-  --accent-color: #00c853;
-  /* Bright green accent for success messages */
-  --subtle-color: #f9f9f9;
-  /* Very light gray for subtle text or borders */
-  --dark-color: #333333;
-  /* Dark text color for readability */
+  --primary-color: #{$primary-color};
+  --secondary-color: #{$secondary-color};
+  --background-color: #{$background-color};
+  --accent-color: #{$accent-color};
+  --subtle-color: #{$subtle-color};
+  --dark-color: #{$dark-color};
 
-  --data-color-primary: #ff5722; // Warm, attention-grabbing orange
-  --data-color-secondary: #42a5f5; // Calm, medium blue for contrast
-  --data-color-tertiary: #66bb6a; // Fresh green for positive or growth-related data
-  --data-color-quaternary: #ab47bc; // Bold purple for standout data points
-  --data-color-quinary: #ffa726; // Bright orange-yellow for highlights or warnings
-  --data-color-senary: #ef5350; // Vivid red for emphasis or critical data
+  --data-color-primary: var(--secondary-color);
+  --data-color-secondary: var(--accent-color);
+  --data-color-tertiary: #7655ce;
+  --data-color-quaternary: #e87632;
+  --data-color-quinary: #ffa726;
+  --data-color-senary: #ef5350;
 
-  --success-color: #00c853;
-  /* Bright green for success messages */
-  --warning-color: #ffab00;
-  /* Bright yellow for warnings */
-  --error-color: #d32f2f;
-  /* Dark red for error messages */
+  --success-color: #{$success-color};
+  --warning-color: #{$warning-color};
+  --error-color: #{$error-color};
 }
 
 // General Reset
@@ -91,7 +80,7 @@ textarea {
   &:focus {
     outline: none;
     border-color: $primary-color;
-    box-shadow: 0 0 5px rgba(255, 69, 0, 0.2);
+    box-shadow: 0 0 5px rgba($secondary-color, 0.2);
   }
 }
 

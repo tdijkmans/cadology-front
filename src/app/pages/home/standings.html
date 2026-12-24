@@ -17,7 +17,11 @@
           <tbody>
             @for (r of b.rows.slice(0, 5); track r.pos) {
               <tr [class.chosen]="r.mine">
-                <td>{{ r.rank }}</td>
+                <td>
+                  <span class="rank-number" [class.podium]="r.rank <= 3">{{
+                    r.rank
+                  }}</span>
+                </td>
                 <td>
                   <bdi>{{ name(r) }}</bdi>
                   @if (r.mine) {
@@ -337,7 +341,11 @@
             ><strong>Voorlopige stand.</strong>
             @if (b.scanned === false) {
               Deze periode is nog niet volledig opgehaald.
-              @if (b.coveredFrom && b.coveredFrom > b.start && b.coveredFrom <= b.end) {
+              @if (
+                b.coveredFrom &&
+                b.coveredFrom > b.start &&
+                b.coveredFrom <= b.end
+              ) {
                 Teruggezocht tot {{ localDate(b.coveredFrom) }}.
               }
             }
@@ -417,7 +425,11 @@
           <tbody>
             @for (r of b.rows; track r.pos) {
               <tr [class.chosen]="r.mine">
-                <td>{{ r.rank }}</td>
+                <td>
+                  <span class="rank-number" [class.podium]="r.rank <= 3">{{
+                    r.rank
+                  }}</span>
+                </td>
                 <td>
                   <bdi>{{ name(r) }}</bdi>
                   @if (r.mine) {

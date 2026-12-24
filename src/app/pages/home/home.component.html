@@ -1,4 +1,4 @@
-<div class="cad">
+<div class="cad" [class.personal]="s.code()">
   <header>
     <a class="brand" routerLink="/">Mijn <strong>IJstijden</strong></a>
     @if (s.active(); as chip) {
@@ -21,8 +21,60 @@
         <span>{{ chip.name || chip.code }}</span>
       </a>
     }
+    @if (!s.code()) {
+      <span class="season-stamp">Seizoen {{ year }} / {{ year + 1 }}</span>
+    }
   </header>
 
+  @if (s.code()) {
+    <div class="rail">
+      <nav aria-label="Hoofdnavigatie">
+        @for (item of nav; track item.url) {
+          <a
+            [routerLink]="item.url"
+            [attr.aria-current]="
+              item.url === '/' + (page() === 'training' ? 'trainingen' : page())
+                ? 'page'
+                : null
+            "
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path [attr.d]="item.path" />
+            </svg>
+            {{ item.name }}
+          </a>
+        }
+      </nav>
+      @if (recentDistances().length > 1) {
+        <div class="snapshot">
+          <span class="eyebrow">Afstand</span>
+          <div
+            class="spark"
+            role="list"
+            aria-label="Afstanden van oud naar nieuw"
+          >
+            @for (bar of recentDistances(); track $index) {
+              <i
+                role="listitem"
+                [attr.aria-label]="bar.label"
+                [title]="bar.label"
+                [style.height.%]="bar.height"
+              ></i>
+            }
+          </div>
+          <small>Laatste {{ recentDistances().length }} trainingen</small>
+        </div>
+      }
+    </div>
+  }
   <main>
     @if (s.storageError()) {
       <p role="alert">
@@ -81,6 +133,7 @@
             @if (s.code()) {
               <h2>Transponder toevoegen</h2>
             } @else {
+              <div class="ice-lanes" aria-hidden="true"></div>
               <h1>Mijn trainingen</h1>
               <p>
                 Vul je MYLAPS-transpondercode in om je rondetijden te bekijken.
@@ -188,6 +241,7 @@
                   </button>
                 </div>
                 <section class="hero">
+                  <div class="ice-lanes" aria-hidden="true"></div>
                   <div class="eyebrow">{{ date(ride) }}</div>
                   <h2>{{ ride.location }}</h2>
                   <div class="distance">{{ km(ride) }} <span>km</span></div>
@@ -205,7 +259,7 @@
                 </section>
                 <div class="metrics">
                   <div>
-                    Snelste (MYLAPS)<b
+                    Snelste ronde<b
                       >{{ num(ride.bestLap.duration, 3) }} <em>s</em></b
                     >
                   </div>
@@ -215,7 +269,7 @@
                     >
                   </div>
                   <div>
-                    Hoogste snelheid<b
+                    Topsnelheid<b
                       >{{
                         valid(ride.bestLap.speed)
                           ? num(ride.bestLap.speed, 2)
@@ -902,31 +956,4 @@
       }
     }
   </main>
-  @if (s.code()) {
-    <nav aria-label="Hoofdnavigatie">
-      @for (item of nav; track item.url) {
-        <a
-          [routerLink]="item.url"
-          [attr.aria-current]="
-            item.url === '/' + (page() === 'training' ? 'trainingen' : page())
-              ? 'page'
-              : null
-          "
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path [attr.d]="item.path" />
-          </svg>
-          {{ item.name }}
-        </a>
-      }
-    </nav>
-  }
 </div>

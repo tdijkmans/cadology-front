@@ -60,13 +60,17 @@ import { type Block, consecutive, median, num, speed, valid } from './analysis';
             >
               <defs>
                 <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
-                  <stop stop-color="#139eac" stop-opacity=".24" />
-                  <stop offset="1" stop-color="#139eac" stop-opacity=".01" />
+                  <stop stop-color="var(--accent)" stop-opacity=".24" />
+                  <stop
+                    offset="1"
+                    stop-color="var(--accent)"
+                    stop-opacity=".01"
+                  />
                 </linearGradient>
               </defs>
               <path
                 d="M0 5H600M0 77H600M0 149H600"
-                stroke="#c7dfe7"
+                stroke="var(--line)"
                 stroke-dasharray="4 5"
               />
               @for (band of graph.bands; track band.x) {
@@ -75,7 +79,7 @@ import { type Block, consecutive, median, num, speed, valid } from './analysis';
                   [attr.width]="band.width"
                   y="0"
                   height="154"
-                  [attr.fill]="band.pause ? '#f8e6d6' : '#e0f3f5'"
+                  [attr.fill]="band.pause ? '#f8e6d6' : 'var(--tint)'"
                 />
               }
               <rect
@@ -83,12 +87,12 @@ import { type Block, consecutive, median, num, speed, valid } from './analysis';
                 [attr.width]="graph.width"
                 y="0"
                 height="154"
-                fill="#c3e8ec"
+                fill="var(--selection)"
               />
               <path [attr.d]="graph.area" fill="url(#wash)" />
               <path
                 [attr.d]="graph.line"
-                stroke="#087e88"
+                stroke="var(--accent)"
                 stroke-width="2.2"
                 stroke-linejoin="round"
                 fill="none"
@@ -100,7 +104,7 @@ import { type Block, consecutive, median, num, speed, valid } from './analysis';
                   x2="600"
                   [attr.y1]="graph.meanY"
                   [attr.y2]="graph.meanY"
-                  stroke="#385665"
+                  stroke="var(--fog)"
                   stroke-dasharray="6 4"
                   stroke-width="1.5"
                 />
