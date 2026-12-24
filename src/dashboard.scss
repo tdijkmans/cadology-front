@@ -1,44 +1,43 @@
+// Shared ice surfaces and performance colours for every Mijn IJstijden route.
 body {
-  background: #e6f4fa;
+  background: #b7e5ff;
   &::before {
     content: "";
     position: fixed;
-    inset: 0;
+    inset: -6vmax;
     pointer-events: none;
     z-index: -1;
     background:
-      radial-gradient(
-        ellipse 85% 50% at 17% 3%,
-        transparent 98%,
-        #ffffffa6 98.15%,
-        transparent 98.35% 99.3%,
-        #fff8 99.45%,
-        transparent 99.65%
+      radial-gradient(ellipse 75% 47% at 73% -5%, #fbffff 16%, transparent 90%),
+      linear-gradient(
+        24deg,
+        transparent 21%,
+        #dcf4ff96 22%,
+        #bfe7ffad 68%,
+        transparent 69%
       ),
-      radial-gradient(
-        ellipse 85% 58% at 95% 100%,
-        transparent 96%,
-        #ffffffa8 96.15%,
-        transparent 96.35% 97%,
-        #ffffff70 97.1%,
-        transparent 97.3%
-      ),
-      radial-gradient(ellipse at 85% 12%, #f8fcff, transparent 53%),
-      linear-gradient(148deg, #c0e0ee, #e1f3f9 43%, #cbe8ee 67%, #eaf5fa);
+      linear-gradient(148deg, #7dcbfa, #d4efff 40%, #74c8f6 72%, #41adf3);
+    filter: blur(26px);
   }
 }
 .cad {
-  --ink: #153e50;
-  --blue: #08667a;
-  --fog: #416373;
-  --line: #c4dce6;
-  --lime: #086679;
+  --ink: var(--dark-color);
+  --blue: var(--primary-color);
+  --accent: var(--secondary-color);
+  --fog: #405e79;
+  --line: #205a8d24;
+  --tint: var(--background-color);
+  --selection: #b9ddff;
+  --panel: rgb(249 253 255 / 62%);
+  --edge: 1px solid #ffffff94;
+  --radius: 17px;
+  --shadow: 0 6px 22px #1763a00a, inset 0 1px 0 #ffffff60;
   color: var(--ink);
   font:
     15px/1.45 system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  max-width: 1216px;
+  max-width: 1440px;
   margin: auto;
   padding: 0 16px 112px;
   header,
@@ -83,15 +82,12 @@ body {
   }
   section,
   .metrics > div {
-    background: rgba(253, 255, 255, 0.79);
-    backdrop-filter: blur(14px);
-    border: 1px solid #ffffffdf;
-    border-radius: 20px;
-    padding: clamp(16px, 3vw, 26px);
-    margin: 14px 0;
-    box-shadow:
-      inset 0 1px 3px #fff9,
-      0 8px 26px #2258710c;
+    background: var(--panel);
+    border: var(--edge);
+    border-radius: var(--radius);
+    padding: clamp(16px, 2vw, 23px);
+    margin: 16px 0;
+    box-shadow: var(--shadow);
   }
   section > small,
   section > p {
@@ -121,7 +117,7 @@ body {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 3px solid #087582;
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
     box-shadow: none;
   }
@@ -193,7 +189,8 @@ body {
   }
   .primary,
   .primary:hover {
-    background: var(--blue);
+    background: linear-gradient(110deg, #006ce1, #005ccb);
+    box-shadow: 0 5px 14px #0063ce26;
     color: white;
     min-height: 46px;
     padding: 0 16px;
@@ -201,7 +198,7 @@ body {
     font-size: 14px;
   }
   .primary:hover {
-    background: #075366;
+    background: #004fa7;
   }
   .danger,
   [role="alert"] {
@@ -224,8 +221,8 @@ body {
   input,
   textarea,
   select {
-    background: white;
-    border: 1px solid #c9d5e5;
+    background: #ffffffb8;
+    border: 1px solid #3475b13d;
     padding: 11px 12px;
     border-radius: 10px;
     margin: 0;
@@ -251,33 +248,14 @@ body {
     margin-top: 16px;
   }
   .hero,
-  .welcome > div > section:first-child,
-  cad-standings .rank-card {
-    background: linear-gradient(125deg, #edfaffed, #bfe6f2bc);
-  }
-  .hero {
+  .welcome > div > section:first-child {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    margin-top: 0;
+    background: linear-gradient(115deg, #f8fdffca, #d3eeffc9);
   }
-  .hero::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    z-index: -1;
-    width: 110%;
-    height: 160%;
-    right: -43%;
-    top: -115%;
-    border-radius: 50%;
-    transform: rotate(-30deg);
-    border: 1px solid #fffc;
-    box-shadow:
-      0 0 0 9px #fff1,
-      0 0 0 10px #ffffff94,
-      0 0 0 27px #fff1,
-      0 0 0 28px #ffffff80;
+  .hero {
+    margin-top: 0;
   }
   .eyebrow {
     text-transform: uppercase;
@@ -288,7 +266,7 @@ body {
   }
   .hero .eyebrow,
   .hero svg {
-    color: var(--lime);
+    color: var(--blue);
   }
   .hero h2 {
     font-weight: 550;
@@ -305,7 +283,7 @@ body {
   }
   .distance span {
     font-size: 22px;
-    color: var(--lime);
+    color: var(--blue);
     letter-spacing: -0.02em;
   }
   .herorow {
@@ -351,7 +329,7 @@ body {
     left: 50%;
     transform: translateX(-50%);
     z-index: 10;
-    background: #fffffff7;
+    background: #eaf7ffef;
     backdrop-filter: blur(16px);
     width: min(100%, 760px);
     display: grid;
@@ -379,11 +357,11 @@ body {
   nav [aria-current],
   .chosen {
     color: var(--blue);
-    background: #ceeff0;
+    background: #c7e4ff91;
   }
   .toggle {
     display: flex;
-    background: #deedf3;
+    background: #c7e4ff91;
     padding: 3px;
     border-radius: 11px;
   }
@@ -473,7 +451,7 @@ body {
   }
   .step {
     width: 42px;
-    background: #e3f2f6;
+    background: #c7e4ff91;
     color: var(--blue);
     font-size: 26px;
   }
@@ -529,7 +507,7 @@ body {
   }
   [data-kind],
   .listrow i {
-    background: #158999;
+    background: var(--accent);
   }
   [data-kind="Interval"],
   [data-kind="Versnelling"] {
@@ -544,7 +522,7 @@ body {
     background: #98a6bf !important;
   }
   .insight {
-    background: #ddf3f5;
+    background: #c7e4ff91;
     border-color: #d1e3ff;
   }
   .insight p {
@@ -575,7 +553,7 @@ body {
   }
   .compare i {
     margin-right: 5px;
-    background: #0a8495;
+    background: var(--accent);
   }
   .compare > div + div i,
   .bars span + span {
@@ -598,7 +576,7 @@ body {
     border-radius: 4px;
   }
   .bars [aria-pressed="true"] {
-    background: #dbf1f5;
+    background: #c7e4ff91;
     color: var(--blue);
   }
   .bars button > div {
@@ -613,7 +591,7 @@ body {
   .bars span {
     width: 32%;
     max-width: 20px;
-    background: #0a8495;
+    background: var(--accent);
     border-radius: 3px 3px 0 0;
   }
   .check summary {
@@ -632,7 +610,7 @@ body {
     width: 35px;
   }
   .stars .filled {
-    color: #067785;
+    color: var(--accent);
   }
   .device .row {
     margin-bottom: 8px;
@@ -694,7 +672,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   flex: 1;
-  background: #e3f2f6;
+  background: #c7e4ff91;
   color: var(--blue);
 }
 .cad .pair input {
@@ -711,7 +689,7 @@ body {
 
   .rank-card .eyebrow,
   .rank-card button {
-    color: var(--lime);
+    color: var(--blue);
   }
   .rank-card h2 {
     color: var(--ink);
@@ -798,7 +776,7 @@ body {
   .positions b {
     display: block;
     font-size: 18px;
-    color: var(--lime);
+    color: var(--blue);
   }
   @media (max-width: 365px) {
     .rank-filters {
@@ -884,7 +862,7 @@ body {
     font-weight: 600;
   }
   .preview .mine {
-    background: #d7f0f2;
+    background: #c7e4ff91;
     border-radius: 10px;
     padding: 10px;
   }
@@ -941,7 +919,7 @@ body {
   @media (min-width: 700px) {
     .welcome {
       grid-template-columns: 1fr 1fr;
-      gap: 24px;
+      gap: 18px;
     }
   }
   @media (min-width: 940px) {
@@ -949,32 +927,9 @@ body {
     header {
       margin-bottom: 14px;
     }
-    nav {
-      position: absolute;
-      top: 14px;
-      bottom: auto;
-      width: min(55%, 610px);
-      padding: 4px;
-      border-radius: 16px;
-      background: #ffffffa8;
-      border: 1px solid white;
-      box-shadow: none;
-    }
-    nav a {
-      flex-direction: row;
-      gap: 7px;
-      min-height: 42px;
-    }
-    nav svg {
-      width: 19px;
-      height: 19px;
-    }
-    .chip {
-      max-width: 19%;
-    }
     .dashboard {
-      grid-template-columns: minmax(0, 1.8fr) minmax(310px, 1fr);
-      gap: 24px;
+      grid-template-columns: minmax(0, 1fr) clamp(285px, 24vw, 340px);
+      gap: 18px;
     }
     .dashboard {
       row-gap: 0;
@@ -987,13 +942,13 @@ body {
     }
     .welcome {
       max-width: 1000px;
-      margin: 6vh auto;
+      margin: 0 auto;
     }
     .welcome section {
       padding: 32px;
     }
   }
-  @media (min-width: 1100px) {
+  @media (min-width: 1250px) {
     .dashboard .metrics {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -1028,7 +983,7 @@ body {
       gap: 3px;
       padding: 3px;
       border-radius: 14px;
-      background: #dceef3;
+      background: #c7e4ff91;
       flex-wrap: wrap;
       button,
       select {
@@ -1129,7 +1084,7 @@ body {
       color: #82461f;
     }
     .stand-me {
-      background: linear-gradient(125deg, #d9f3f5, #e4f2fb);
+      background: linear-gradient(125deg, #c7e4ff91, #e4f2fb);
       border-radius: 14px;
       padding: 12px 16px 3px;
       span {
@@ -1235,11 +1190,15 @@ body {
 }
 
 .cad {
+  .lap-view .toggle button {
+    white-space: nowrap;
+    flex: auto;
+  }
   .lap-view.enlarged .plot {
     height: clamp(300px, 56vh, 660px);
   }
   .lap-tools button[aria-pressed="true"] {
-    background: #cae9ef;
+    background: #c7e4ff91;
     padding-inline: 10px;
   }
   .lap-tools button {
@@ -1267,7 +1226,7 @@ body {
     width: 16px;
     height: 10px;
     border-radius: 2px;
-    background: #d3edf0;
+    background: #c7e4ff91;
     border: 1px solid #68a6ad;
   }
   .lap-key .rest::before {
@@ -1291,7 +1250,7 @@ body {
     margin-top: 8px;
   }
   .season-goal progress {
-    accent-color: #087e88;
+    accent-color: var(--accent);
     display: block;
     width: 100%;
     height: 14px;
@@ -1325,7 +1284,7 @@ body {
   .table-wrap thead th {
     position: sticky;
     top: 0;
-    background: #edf8fb;
+    background: #c7e4ff91;
     color: var(--fog);
     font-size: 13px;
   }
@@ -1352,6 +1311,310 @@ body {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
       padding-top: 0;
+    }
+  }
+}
+
+// The shell stays unfiltered on small screens so the bottom bar stays fixed.
+.cad {
+  .brand {
+    font-style: italic;
+    font-weight: 650;
+    letter-spacing: -0.055em;
+    strong {
+      color: var(--blue);
+      font-weight: 850;
+    }
+  }
+  .season-stamp {
+    font-size: 13px;
+    color: var(--fog);
+    font-weight: 600;
+  }
+  .snapshot {
+    display: none;
+  }
+  .rink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #d3eaff;
+    border-radius: 20px;
+    padding: 5px 11px;
+    font-size: 13px;
+    &::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      background: var(--accent);
+      border-radius: 50%;
+    }
+  }
+  .rank-number {
+    display: inline-grid;
+    place-items: center;
+    min-width: 27px;
+    height: 27px;
+    font-weight: 600;
+    color: var(--fog);
+    &.podium {
+      background: #d3eaff;
+      color: var(--blue);
+      border-radius: 9px;
+    }
+  }
+  tr:first-child .rank-number.podium {
+    background: var(--blue);
+    color: white;
+  }
+  .preview tbody tr:hover,
+  .recent:hover {
+    background: #ffffff69;
+  }
+  .preview h2,
+  .season-goal h2,
+  aside h2 {
+    font-size: 18px;
+  }
+  .welcome form input {
+    min-height: 48px;
+  }
+  .welcome section {
+    height: calc(100% - 32px);
+  }
+  .ice-lanes {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 55%;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent, #000 45%);
+    &::before {
+      content: "";
+      position: absolute;
+      width: 122%;
+      aspect-ratio: 2.6;
+      border-radius: 100vw;
+      top: -20%;
+      right: -35%;
+      transform: rotate(-32deg);
+      background: #c5eaff;
+      box-shadow:
+        0 0 0 2px #fff,
+        0 0 0 17px #9dd8ff,
+        0 0 0 19px #fff,
+        0 0 0 34px #72baff,
+        0 0 0 36px #fff,
+        0 0 0 51px #459ff9,
+        0 0 0 53px #fff,
+        0 0 0 68px #1884ef,
+        0 0 0 70px #fff;
+    }
+  }
+  .welcome .ice-lanes {
+    height: 128px;
+    width: 36%;
+    mask-image:
+      linear-gradient(to top, transparent, #000 65%),
+      linear-gradient(to right, transparent, #000 65%);
+    mask-composite: intersect;
+  }
+  .hero .ice-lanes {
+    bottom: 26%;
+    mask-image:
+      linear-gradient(to top, transparent, #000 32%),
+      linear-gradient(to right, transparent, #000 45%);
+    mask-composite: intersect;
+  }
+  .hero h2,
+  .hero .eyebrow {
+    max-width: 60%;
+  }
+  .hero .distance {
+    font-style: italic;
+    font-weight: 800;
+  }
+  .hero .distance span {
+    font-weight: 600;
+  }
+  .dashboard .metrics > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+    padding: 14px;
+    &::before {
+      content: "";
+      width: 23px;
+      height: 4px;
+      background: var(--accent);
+      border-radius: 3px;
+      transform: skewX(-25deg);
+    }
+    &:nth-child(2)::before {
+      background: #0eab8b;
+    }
+    &:nth-child(3)::before {
+      background: #8861e7;
+    }
+    &:nth-child(4)::before {
+      background: #f39137;
+    }
+  }
+  .dashboard .insight {
+    background: #ebf7ff95;
+  }
+  .metrics b {
+    line-height: 1.2;
+  }
+  .stand-tabs button:hover:not([aria-pressed="true"]),
+  nav a:hover {
+    background: #ffffff80;
+    text-decoration: none;
+  }
+  button.primary:active {
+    background: #064494;
+    color: white;
+  }
+  main {
+    min-width: 0;
+  }
+  @media (min-width: 700px) {
+    width: calc(100% - 44px);
+    margin: clamp(22px, 4vh, 58px) auto 100px;
+    border: var(--edge);
+    background: rgb(222 244 255 / 54%);
+    border-radius: 26px;
+    padding: 0 clamp(16px, 2vw, 30px) 14px;
+    box-shadow:
+      0 24px 80px #0057a71a,
+      inset 0 1px 3px #ffffff90;
+    &:not(.personal) {
+      max-width: 1080px;
+    }
+    header {
+      margin: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .welcome {
+      margin: 6px auto 0;
+    }
+    .welcome h1 {
+      max-width: 80%;
+    }
+    .welcome cad-standings {
+      display: block;
+    }
+  }
+  @media (min-width: 1060px) {
+    &.personal {
+      display: grid;
+      grid-template-columns: clamp(160px, 14vw, 200px) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      column-gap: clamp(16px, 1.8vw, 28px);
+      margin-bottom: 40px;
+      padding-bottom: 24px;
+      backdrop-filter: blur(20px);
+      header {
+        grid-column: 1/-1;
+        margin-bottom: 12px;
+      }
+      .brand {
+        font-size: 24px;
+      }
+      main {
+        width: 100%;
+        margin-block: 0;
+      }
+      main:has(cad-standings) {
+        max-width: none;
+      }
+      .rail {
+        align-self: start;
+        position: sticky;
+        top: 24px;
+        margin-top: 12px;
+      }
+      nav {
+        position: static;
+        transform: none;
+        display: flex;
+        flex-direction: column;
+        background: none;
+        border: none;
+        padding: 0;
+        width: 100%;
+        gap: 5px;
+        backdrop-filter: none;
+        box-shadow: none;
+      }
+      nav a {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 0 14px;
+      }
+      nav svg {
+        width: 20px;
+        height: 20px;
+      }
+      nav a[aria-current] {
+        background: #ffffffbf;
+        color: var(--blue);
+        box-shadow: var(--shadow);
+      }
+      .snapshot {
+        display: block;
+        margin-top: 24px;
+        padding: 22px 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .spark {
+        display: flex;
+        gap: 5px;
+        height: 62px;
+        align-items: end;
+        margin: 15px 0 8px;
+        i {
+          flex: 1;
+          max-width: 14px;
+          border-radius: 4px 4px 1px 1px;
+          background: #268eed66;
+        }
+        i:last-child {
+          background: var(--accent);
+        }
+      }
+      .snapshot small {
+        font-size: 12px;
+      }
+    }
+  }
+  @media (max-width: 699px) {
+    background: #e4f5ff75;
+    min-height: 100dvh;
+    header {
+      min-height: 64px;
+    }
+    .season-stamp {
+      font-size: 11px;
+    }
+    .welcome .preview {
+      margin-top: 0;
+    }
+    .welcome section {
+      height: auto;
+    }
+    .hero .ice-lanes {
+      width: 44%;
+      bottom: 42%;
+    }
+    .hero .ice-lanes::before {
+      top: 0;
+    }
+    .welcome .ice-lanes {
+      height: 88px;
     }
   }
 }
