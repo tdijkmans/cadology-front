@@ -9,6 +9,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('tui-root')).not.toBeNull();
     expect(root.querySelector('router-outlet')).not.toBeNull();
   });
 });

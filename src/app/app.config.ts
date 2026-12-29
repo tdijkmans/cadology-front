@@ -9,6 +9,7 @@ import { provideRouter } from '@angular/router';
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { provideTaiga } from '@taiga-ui/core';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -17,6 +18,11 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideHttpClient(),
     provideAnimations(),
+    provideTaiga({
+      fontScaling: true,
+      scrollbars: 'custom',
+      apis: 'stable',
+    }),
     { provide: LOCALE_ID, useValue: 'nl' },
   ],
 };

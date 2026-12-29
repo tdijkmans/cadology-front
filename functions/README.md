@@ -25,14 +25,14 @@ Tests use synthetic Speedhive results and an isolated PostgreSQL engine (PGlite)
 1. Test first on an isolated Neon branch. Create two restricted PostgreSQL login roles called cadology_reader and cadology_sync via SQL as the migration owner. Give each a unique password through a secure credential manager. Do not grant owner or neon_superuser membership. The migration grants schema and table permissions if these roles exist. Create both roles before the initial migration. Applied migrations are recorded and skipped on subsequent runs. Use the same database and branch for all three URLs.
 2. Configure these GitHub Actions repository secrets. Keep them out of frontend builds, logs and commits.
 
-| Secret | Purpose |
-| --- | --- |
-| MIGRATION_DATABASE_URL | Direct Neon connection for the schema owner used by psql |
-| DATABASE_URL | Neon connection for cadology_reader, deployed only to the API |
-| SYNC_DATABASE_URL | Neon connection for cadology_sync, available only in the sync job |
-| DIGITALOCEAN_ACCESS_TOKEN | DigitalOcean API token for doctl setup |
+| Secret                            | Purpose                                                                                                                                                                                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MIGRATION_DATABASE_URL            | Direct Neon connection for the schema owner used by psql                                                                                                                                                                                                                          |
+| DATABASE_URL                      | Neon connection for cadology_reader, deployed only to the API                                                                                                                                                                                                                     |
+| SYNC_DATABASE_URL                 | Neon connection for cadology_sync, available only in the sync job                                                                                                                                                                                                                 |
+| DIGITALOCEAN_ACCESS_TOKEN         | DigitalOcean API token for doctl setup                                                                                                                                                                                                                                            |
 | DIGITALOCEAN_FUNCTIONS_ACCESS_KEY | In [Functions](https://cloud.digitalocean.com/functions), open cadology-fn-namespace (ams3) → Settings → Access Keys → Create Access Key. Save the full ID and one-time secret together as `dof_v1_<id>:<secret>` without spaces. Rotate before expiry. Keep the API token above. |
-| MYLAPS_API_KEY | Optional credential for the import if issued by the provider |
+| MYLAPS_API_KEY                    | Optional credential for the import if issued by the provider                                                                                                                                                                                                                      |
 
 3. Review the migration and permissions. Merging backend changes into main or manually running Cadology function on main tests, applies each outstanding migration in its own transaction when configured, and deploys the function. To run locally with a direct URL in the environment use `bash database/migrate.sh`. Without database configuration personal routes still work. Standings return 503 when reader credentials are absent.
 4. Verify GET /rinks and GET /rinks/2822/status. Verify access rights, permitted collection and reuse, retention, privacy notice and source limits before triggering any import. No real data is fetched during CI.
