@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { LOCALE_ID } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { provideTaiga } from '@taiga-ui/core';
 import { vi } from 'vitest';
 
 // jsdom has no layout engine. Browser runs use the native observer.
@@ -21,4 +23,6 @@ export default [
   provideHttpClient(),
   provideHttpClientTesting(),
   provideNoopAnimations(),
+  provideTaiga(),
+  { provide: LOCALE_ID, useValue: 'nl' },
 ];

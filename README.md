@@ -1,27 +1,122 @@
 # CadologyFront
 
-Use Node.js 24.15 or newer in the 24.x line. Run `npm ci` to install the locked dependencies.
+A clean, responsive frontend for tracking ice skating training sessions and leaderboards. Built with Angular 22, Taiga UI, and TypeScript.
 
-## Development server
+## Quick Start
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+**Node.js requirement**: Node.js 24.15 or newer (24.x line)
 
-## Code scaffolding
+```bash
+npm ci          # Install locked dependencies
+npm run build   # Build for production
+npm test        # Run tests (watch=false for CI)
+npm run lint    # Check code quality
+npx prettier --write .  # Format code
+```
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+## Development
 
-## Build
+```bash
+npm run start:dev    # Start dev server on http://localhost:4200
+npm run watch        # Watch mode for development
+npm run lint --fix   # Auto-fix lint issues
+```
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Project Structure
 
-## Running unit tests
+```
+src/
+├── app/
+│   ├── pages/           # Page components (dashboard, leaderboard, etc.)
+│   ├── features/        # Feature modules (for future use)
+│   ├── services/        # Data services and API communication
+│   ├── domain/          # Business logic (training calculations, statistics)
+│   ├── app.component.ts # Root component with Taiga UI root
+│   ├── app.config.ts    # Angular configuration and providers
+│   └── app.routes.ts    # Route definitions
+├── environments/        # Environment configurations
+├── styles.scss         # Global styles and CSS custom properties
+└── dashboard.scss      # Layout-specific styles
+```
 
-Run `npm test -- --watch=false` to run Angular tests with Vitest and jsdom. Run `node --test functions/cadology.test.mjs` to check the function.
+## Architecture
 
-## Running end-to-end tests
+- **Framework**: Angular 22 with standalone components
+- **UI Library**: Taiga UI 5.39.0 with ice-blue theme
+- **Styling**: SCSS with CSS custom properties
+- **Build Tool**: Angular CLI with esbuild
+- **Testing**: Vitest + jsdom
+- **Linting**: ESLint + Prettier
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+## Features
 
-## Further help
+### Current
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- **Dashboard**: Welcome page with navigation
+- **Weekly Leaderboard**: Haarlem standings for current week
+- **Responsive Design**: Optimized for mobile and desktop
+- **API Integration**: Connects to existing backend standings endpoint
+
+### Path Aliases
+
+TypeScript paths are configured for cleaner imports:
+
+- `@pages/*` → `src/app/pages/*`
+- `@services/*` → `src/app/services/*`
+- `@features/*` → `src/app/features/*`
+- `@environment/*` → `src/environments/*`
+
+## Deployment
+
+The application builds to `dist/cadology-front/` and is deployed via the existing pipeline.
+
+**Build Output**: ~123 KB (gzipped) for production bundles
+
+## Theme & Styling
+
+The application uses an ice-blue theme with the following color system:
+
+- **Primary**: `#0ea5e9` (ice blue)
+- **Secondary**: `#64748b` (slate)
+- **Background**: White with subtle off-white accents
+- **Text**: Dark slate for primary, medium slate for secondary
+
+Customize theme in `src/styles.scss` using CSS custom properties.
+
+## Testing
+
+```bash
+npm test -- --watch=false   # Run all tests once
+npm test                      # Run in watch mode
+npm run lint                  # Check code quality
+```
+
+Domain tests for training calculations are also available:
+
+```bash
+node --test functions/cadology.test.mjs
+```
+
+## API Integration
+
+The frontend communicates with the backend API for:
+
+- Leaderboard standings
+- Training statistics
+- User profiles
+
+Base URL: `environment.apiUrl` (set in `src/environments/environment.ts`)
+
+**Endpoints used**:
+
+- `GET /standings?location=<location>&period=<period>&date=<date>`
+
+## Roadmap
+
+See [ROADMAP.md](./ROADMAP.md) for planned features, archived functionality, and development guidelines.
+
+## Resources
+
+- [Taiga UI Documentation](https://taiga-ui.io)
+- [Angular 22 Guide](https://angular.dev)
+- [TypeScript Handbook](https://www.typescriptlang.org/docs/)

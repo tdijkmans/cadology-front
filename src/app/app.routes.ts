@@ -1,27 +1,17 @@
 import type { Routes } from '@angular/router';
-import { HomeComponent } from '@pages/home/home.component';
+import { DashboardComponent } from '@pages/dashboard/dashboard.component';
 
-// Keep the dashboard mounted so returning from a training preserves list filters.
 export const routes: Routes = [
   {
-    matcher: (segments) => {
-      const [screen, id] = segments;
-      if (
-        !segments.length ||
-        (segments.length === 1 &&
-          ['trainingen', 'klassement', 'progressie', 'profiel'].includes(
-            screen.path,
-          )) ||
-        (segments.length === 2 &&
-          screen.path === 'trainingen' &&
-          /^\d+$/.test(id.path) &&
-          Number.isSafeInteger(+id.path))
-      ) {
-        return { consumed: segments };
-      }
-      return null;
-    },
-    component: HomeComponent,
+    path: '',
+    component: DashboardComponent,
+  },
+  {
+    path: 'weekklassement',
+    loadComponent: () =>
+      import('@pages/leaderboard/leaderboard.component').then(
+        (m) => m.LeaderboardComponent,
+      ),
   },
   { path: '**', redirectTo: '' },
 ];

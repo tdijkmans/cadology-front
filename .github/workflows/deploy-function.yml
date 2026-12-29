@@ -3,19 +3,19 @@ name: Cadology function
 on:
   pull_request:
     paths:
-      - 'functions/**'
-      - 'database/**'
-      - 'shared/**'
-      - 'backend/**'
-      - '.github/workflows/deploy-function.yml'
+      - "functions/**"
+      - "database/**"
+      - "shared/**"
+      - "backend/**"
+      - ".github/workflows/deploy-function.yml"
   push:
     branches: [main]
     paths:
-      - 'functions/**'
-      - 'database/**'
-      - 'shared/**'
-      - 'backend/**'
-      - '.github/workflows/deploy-function.yml'
+      - "functions/**"
+      - "database/**"
+      - "shared/**"
+      - "backend/**"
+      - ".github/workflows/deploy-function.yml"
   workflow_dispatch:
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
+          node-version: "24"
           package-manager-cache: false
       - name: Check migrations and repeat deployment on temporary PostgreSQL
         env:
@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '24'
+          node-version: "24"
           package-manager-cache: false
       - run: cd backend && npm ci && npm run build
       - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
