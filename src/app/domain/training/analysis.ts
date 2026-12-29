@@ -1,4 +1,4 @@
-import type { Activity, Lap } from '@services/dataservice/data.interface';
+import type { Activity, Lap } from './activity';
 
 export function valid(n: number) {
   return Number.isFinite(n) && n > 0;
@@ -50,9 +50,11 @@ export function speed(l: Lap, track: number) {
 export const distances = [500, 1000, 1500, 3000, 5000, 10000];
 export const periods = [1800, 3600];
 export interface Effort {
+  /** Seconds for timed efforts, laps for lap targets, otherwise metres. */
   target: number;
   timed: boolean;
   lapTarget?: boolean;
+  /** Metres for timed efforts, otherwise seconds. */
   value: number;
   estimated: boolean;
   start: number;
@@ -262,6 +264,7 @@ export function seasonYear(date = new Date()) {
   const iso = localDate.format(date);
   return +iso.slice(0, 4) - (+iso.slice(5, 7) < 7 ? 1 : 0);
 }
+/** Distances (including monthly totals) are in metres, duration in seconds. */
 export function seasonSummary(rows: Activity[]) {
   const months = Array<number>(12).fill(0);
   let distance = 0,

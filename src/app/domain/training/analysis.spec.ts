@@ -1,4 +1,4 @@
-import type { Activity } from '@services/dataservice/data.interface';
+import type { Activity } from './activity';
 import {
   analyse,
   clock,

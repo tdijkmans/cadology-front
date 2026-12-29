@@ -20,7 +20,7 @@ import {
   compareRides,
   hasTimes,
   windows,
-} from './progress';
+} from '../../domain/training/progress';
 import { localDate } from './standings-period';
 import { LapChart } from './lap-chart';
 import {
@@ -42,7 +42,7 @@ import {
   speed,
   valid,
   winners,
-} from './analysis';
+} from '../../domain/training/analysis';
 
 @Component({
   selector: 'cad-home',

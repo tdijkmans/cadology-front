@@ -8,7 +8,7 @@ import type {
 } from '@services/dataservice/data.interface';
 import type { Check } from '@services/instruction/instruction.interface';
 import { environment } from '../../../environments/environment';
-import { Block, seasonYear, valid } from './analysis';
+import { Block, seasonYear, valid } from '../../domain/training/analysis';
 
 interface Chip {
   code: string;

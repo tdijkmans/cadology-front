@@ -1,4 +1,4 @@
-import type { Activity, Lap } from '@services/dataservice/data.interface';
+import type { Activity, Lap } from './activity';
 import {
   type Block,
   type Effort,
