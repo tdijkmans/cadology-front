@@ -18,7 +18,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { read, TrainingStore } from './training-store';
-import { clock, num } from './analysis';
+import { clock, num } from '../../domain/training/analysis';
 
 interface Rink {
   id: number;

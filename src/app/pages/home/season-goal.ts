@@ -1,18 +1,7 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
-import { num, valid } from './analysis';
+import { num } from '../../domain/training/analysis';
 
-export function goalProgress(metres: number, km: number) {
-  const target = Math.round(km * 1000);
-  if (target <= 0 || !Number.isSafeInteger(target) || !valid(km)) return null;
-  const done = Math.round(metres);
-  const percent = Math.floor((done * 100) / target);
-  return {
-    percent,
-    remaining: Math.max(target - done, 0),
-    extra: Math.max(done - target, 0),
-    milestone: [100, 75, 50, 25].find((n) => percent >= n) ?? 0,
-  };
-}
+import { goalProgress } from '../../domain/training/season-goal';
 
 @Component({
   selector: 'cad-season-goal',

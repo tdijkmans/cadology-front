@@ -1,7 +1,14 @@
 import { Component, computed, input, model, signal } from '@angular/core';
 import type { Activity } from '@services/dataservice/data.interface';
-import { activeLaps, windows } from './progress';
-import { type Block, consecutive, median, num, speed, valid } from './analysis';
+import { lapSeries } from '../../domain/training/lap-series';
+import {
+  type Block,
+  consecutive,
+  median,
+  num,
+  speed,
+  valid,
+} from '../../domain/training/analysis';
 
 @Component({
   selector: 'cad-lap-chart',
@@ -239,29 +246,14 @@ export class LapChart {
   plot = computed(() => {
     const a = this.activity(),
       times = this.mode() === 'Tijd';
-    const values = a.laps.map((l) =>
-      times ? l.duration : speed(l, a.trackLength),
+    const unit = times ? 's' : 'km/u';
+    const { values, mean, fastest, smooth, count } = lapSeries(
+      a,
+      this.blocks(),
+      unit,
     );
-    const active = activeLaps(a, this.blocks());
     const labels = Array<string>(a.laps.length);
     for (const b of this.blocks()) labels.fill(b.label, b.start, b.end + 1);
-    const included = values.filter(
-      (v, i) => valid(v) && valid(active[i].duration),
-    );
-    const mean = included.reduce((sum, n) => sum + n, 0) / included.length;
-    const fastest = active.reduce(
-      (best, l, i) =>
-        valid(l.duration) && (best === -1 || l.duration < active[best].duration)
-          ? i
-          : best,
-      -1,
-    );
-    const smooth = windows(active, 5).map((total, i) => {
-      if (total === null) return null;
-      if (times) return total / 5;
-      const window = values.slice(i - 4, i + 1);
-      return window.every(valid) ? window.reduce((s, n) => s + n, 0) / 5 : null;
-    });
     const clean = values.filter(valid);
     if (!clean.length) return null;
     const center = median(clean);
@@ -319,8 +311,8 @@ export class LapChart {
       mean,
       meanY: valid(mean) ? y(mean) : null,
       labels,
-      unit: times ? 's' : 'km/u',
-      count: included.length,
+      unit,
+      count,
       smooth,
       trend,
       isolated,
