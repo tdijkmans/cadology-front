@@ -10,6 +10,10 @@ export const routes: Routes = [
     path: 'weekklassement',
     loadComponent: () => import('./pages/leaderboard/leaderboard.component').then((m) => m.LeaderboardComponent),
   },
+  {
+    path: 'profiel',
+    loadComponent: () => import('./pages/profile/profile.component').then((m) => m.ProfileComponent),
+  },
   { path: 'klassement', redirectTo: 'weekklassement', pathMatch: 'full' },
   { path: '**', redirectTo: '' },
 ];

@@ -6,13 +6,13 @@ De publieke startpagina toont de vijf hoogst geplaatste rijders van deze week in
 
 Gebruik Node.js 24 vanaf 24.15, draai `npm ci` en open de devserver op [localhost:4200](http://localhost:4200).
 
-| Doel | Opdracht |
-| --- | --- |
-| Frontend met de geconfigureerde productie-API | `npm start` |
-| Frontend met de lokale API op poort 3000 | `npm run start:dev` |
-| Frontendtests en lint | `npm test -- --watch=false` en `npm run lint` |
-| Domeintests zonder Angular | `npx --no-install vitest run --globals src/app/domain/training` |
-| Productiebuild voor de statische site | `npm run build` (uitvoer in `dist/cadology-front/browser/`) |
+| Doel                                          | Opdracht                                                        |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| Frontend met de geconfigureerde productie-API | `npm start`                                                     |
+| Frontend met de lokale API op poort 3000      | `npm run start:dev`                                             |
+| Frontendtests en lint                         | `npm test -- --watch=false` en `npm run lint`                   |
+| Domeintests zonder Angular                    | `npx --no-install vitest run --globals src/app/domain/training` |
+| Productiebuild voor de statische site         | `npm run build` (uitvoer in `dist/cadology-front/browser/`)     |
 
 ## Frontend
 
@@ -39,10 +39,10 @@ De skills verschijnen in `.agents/skills/`: `angular-developer` voor Angular-cod
 Deze checklist beschrijft wat gebruikers vóór de frontendvervanging konden doen. Elk item kan als afzonderlijke feature terugkomen. De startpagina en de volledige ranglijst zijn als eerste teruggebracht. De historische implementatie en tests zijn terug te lezen op de [laatste versie vóór de vervanging](https://github.com/tdijkmans/cadology-front/tree/e083c7cb1ac10a67d0de29c3e800ab055e09411b/src/app/pages/home).
 
 - [x] **Publiek weekklassement** — De startpagina toont zonder transponder de Haarlemse top vijf, de bijwerktijd en een eventuele voorlopige stand. Het volledige weekklassement heeft paginering.
-- [ ] **Transponder invoeren op de startpagina** — Ga van het openbare overzicht naar persoonlijke trainingen.
+- [x] **Transponder invoeren op de startpagina** — Ga van het openbare overzicht naar persoonlijke trainingen.
 - [ ] **Klassement** (`/klassement`) — Kies een beschikbare baan, waaronder Haarlem en Leiden. Navigeer per dag, week, maand, seizoen of eigen periode. Rangschik op rondes, kilometers, snelste ronde, topsnelheid, trainingen, schaatsdagen of langste training. Herstel zoeken, paginering, gelijke scores en zicht op de volledigheid van de gegevens.
 - [ ] **Persoonlijk klassement** — Markeer de eigen positie en toon het positieverloop en het verschil tot de volgende doelen. Herstel favorieten, vrienden en eigen groepen. Deel openbare baan- en periodefilters via een link. Persoonlijke selecties horen alleen op het apparaat van de gebruiker. Toon de bordnaam zoals aangeleverd, met de volledige transpondercode als terugval wanneer beschikbaar.
-- [ ] **Transponders en profiel** (`/profiel`) — Voeg meerdere transponders toe, geef ze een lokale naam en wissel van actieve transponder. Het loskoppelen van een transponder laat het bijbehorende trainingsdagboek beschikbaar voor later.
+- [x] **Transponders en profiel** (`/profiel`) — Voeg meerdere transponders toe, geef ze een lokale naam en wissel van actieve transponder. Het loskoppelen van een transponder laat het bijbehorende trainingsdagboek beschikbaar voor later.
 - [ ] **Overzicht en trainingslijst** (`/` en `/trainingen`) — Laad huidig en vorig seizoen afzonderlijk. Toon recente trainingen en hun afstand. Zoek op baan of datum, filter op seizoen en sorteer op datum, afstand, topsnelheid of rondes. Behoud de selectie bij terugnavigeren. Toon bruikbare deelresultaten als één seizoen faalt of alleen een samenvatting beschikbaar is.
 - [ ] **Trainingsdetail** (`/trainingen/:id`) — Open een training via haar eigen ID. Toon alle rondetijden, snelheid en het gemiddelde over vijf aaneengesloten actieve rondes. Synchroniseer rondeselectie tussen tabel en grafiek. Herstel vergroten, uitzoomen bij uitschieters, snelste ronde en vergelijking met een eerdere training op dezelfde baan en baanlengte.
 - [ ] **Blokken en records** — Detecteer onder meer inrijden, intervallen, pauzes en uitrijden. Laat gebruikers het type van een rondeselectie aanpassen. Herbereken inzichten en beste reeksen na een correctie. Een record verwijst naar de betreffende rondes. Maak geschatte deelrondes zichtbaar en onderbreek reeksen bij pauzes of ontbrekende detecties.
