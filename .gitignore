@@ -23,6 +23,7 @@ yarn-error.log
 # Visual Studio Code
 .vscode/*
 !.vscode/settings.json
+!.vscode/mcp.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
@@ -41,3 +42,8 @@ testem.log
 .DS_Store
 Thumbs.db
 node_modules/
+# skills:start
+/.agents/skills/angular-developer
+/.agents/skills/taiga-ui
+/.agents/skills/taiga-ui-setup
+# skills:end

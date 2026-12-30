@@ -38,8 +38,5 @@ module.exports = tseslint.config(
       ...angular.configs.templateRecommended,
       ...angular.configs.templateAccessibility,
     ],
-    rules: {
-      "@angular-eslint/template/prefer-control-flow": "off",
-    },
   },
 );

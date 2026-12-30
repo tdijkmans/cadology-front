@@ -1,45 +1,28 @@
 :root {
-  /* Ice blue theme colors */
-  --tui-primary: #0ea5e9; /* Ice blue */
-  --tui-primary-bg: #e0f2f7;
-  --tui-secondary: #64748b;
-  --tui-secondary-bg: #f1f5f9;
-  --tui-error: #dc2626;
-  --tui-error-bg: #fee2e2;
-  --tui-success: #16a34a;
-  --tui-success-bg: #dcfce7;
-  --tui-warning: #ea580c;
-  --tui-warning-bg: #fed7aa;
-
-  --tui-text-primary: #1e293b;
-  --tui-text-secondary: #64748b;
-  --tui-background-primary: #ffffff;
-  --tui-background-secondary: #f8fafc;
-  --tui-background-tertiary: #f1f5f9;
-  --tui-border-normal: #e2e8f0;
+  --tui-background-base-alt: #edf6fb;
+  --tui-background-accent-1: #126699;
+  --tui-text-action: #126699;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html,
 body {
   margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
-    Cantarell, sans-serif;
-  color: var(--tui-text-primary);
-  background-color: var(--tui-background-primary);
+  background: var(--tui-background-base-alt);
 }
-
-body {
-  line-height: 1.5;
+main {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
 }
-
-app-root {
-  display: block;
-  height: 100%;
+main > section {
+  margin-block: 1.5rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--tui-background-base);
+  border-radius: var(--tui-radius-l);
+}
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
 }

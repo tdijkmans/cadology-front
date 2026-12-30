@@ -1,122 +1,54 @@
-# CadologyFront
+# Mijn IJstijden
 
-A clean, responsive frontend for tracking ice skating training sessions and leaderboards. Built with Angular 22, Taiga UI, and TypeScript.
+De publieke startpagina toont de vijf hoogst geplaatste rijders van deze week in Haarlem. Via **Volledig weekklassement** zie je alle deelnemers, hun positie, rondes en afstand. Gelijke scores houden de gedeelde plaats uit de API.
 
-## Quick Start
+## Ontwikkelen
 
-**Node.js requirement**: Node.js 24.15 or newer (24.x line)
+Gebruik Node.js 24 vanaf 24.15, draai `npm ci` en open de devserver op [localhost:4200](http://localhost:4200).
 
-```bash
-npm ci          # Install locked dependencies
-npm run build   # Build for production
-npm test        # Run tests (watch=false for CI)
-npm run lint    # Check code quality
-npx prettier --write .  # Format code
+| Doel | Opdracht |
+| --- | --- |
+| Frontend met de geconfigureerde productie-API | `npm start` |
+| Frontend met de lokale API op poort 3000 | `npm run start:dev` |
+| Frontendtests en lint | `npm test -- --watch=false` en `npm run lint` |
+| Domeintests zonder Angular | `npx --no-install vitest run --globals src/app/domain/training` |
+| Productiebuild voor de statische site | `npm run build` (uitvoer in `dist/cadology-front/browser/`) |
+
+## Frontend
+
+De routes staan in `src/app/pages/`. `features/weekly-standings/` regelt laden, opnieuw proberen en paginering. `components/standings-table/` toont de API-rangnummers en zet meters om naar kilometers. `services/leaderboard.service.ts` gebruikt `GET /standings?rinkId=2822&period=week&metric=laps&page=1`. De functie retourneert `rows`, `start`, `end`, `participants`, `updated` en `partial` op het hoogste niveau. De route `/klassement` verwijst naar `/weekklassement`.
+
+Het Taiga UI-thema wordt via `angular.json` geladen. De ijsblauwe tokens staan in `src/styles.scss`. Taiga Charts is geïnstalleerd voor toekomstige trainingsgrafieken.
+
+## Werken met AI-tools
+
+`AGENTS.md` bevat de Angular-richtlijnen en de afspraken voor deze frontend. De projectconfiguraties in `.codex/config.toml` en `.vscode/mcp.json` starten de lokale Angular CLI MCP-server en de Taiga UI-documentatieserver. Draai eerst `npm ci`. De Taiga-server haalt zijn documentatie online op.
+
+Herstel de officiële skills voor Codex vanuit de projectroot. `skills-lock.json` legt de upstreamcommits en inhoudshashes vast. Dit is een ontwikkelstap die losstaat van de productiebuild.
+
+```sh
+npx --yes skills@1.13.1 install --agent codex --frozen-lockfile
 ```
 
-## Development
+De skills verschijnen in `.agents/skills/`: `angular-developer` voor Angular-code, `taiga-ui` voor componentgebruik en `taiga-ui-setup` voor de inrichting. Raadpleeg bij Taiga eerst `get_overview` en daarna het voorbeeld van de betreffende component. Controleer bij wijzigingen of de geraadpleegde documentatie bij de geïnstalleerde major past.
 
-```bash
-npm run start:dev    # Start dev server on http://localhost:4200
-npm run watch        # Watch mode for development
-npm run lint --fix   # Auto-fix lint issues
-```
+[Angular AI-tools](https://angular.dev/ai/mcp) · [Angular-skills](https://angular.dev/ai/agent-skills) · [Taiga UI AI-tools](https://taiga-ui.dev/ai/overview/) · [Taiga UI-documentatie voor agents](https://taiga-ui.dev/llms-full.txt)
 
-## Project Structure
+## Roadmap terug
 
-```
-src/
-├── app/
-│   ├── pages/           # Page components (dashboard, leaderboard, etc.)
-│   ├── features/        # Feature modules (for future use)
-│   ├── services/        # Data services and API communication
-│   ├── domain/          # Business logic (training calculations, statistics)
-│   ├── app.component.ts # Root component with Taiga UI root
-│   ├── app.config.ts    # Angular configuration and providers
-│   └── app.routes.ts    # Route definitions
-├── environments/        # Environment configurations
-├── styles.scss         # Global styles and CSS custom properties
-└── dashboard.scss      # Layout-specific styles
-```
+Deze checklist beschrijft wat gebruikers vóór de frontendvervanging konden doen. Elk item kan als afzonderlijke feature terugkomen. De startpagina en de volledige ranglijst zijn als eerste teruggebracht. De historische implementatie en tests zijn terug te lezen op de [laatste versie vóór de vervanging](https://github.com/tdijkmans/cadology-front/tree/e083c7cb1ac10a67d0de29c3e800ab055e09411b/src/app/pages/home).
 
-## Architecture
+- [x] **Publiek weekklassement** — De startpagina toont zonder transponder de Haarlemse top vijf, de bijwerktijd en een eventuele voorlopige stand. Het volledige weekklassement heeft paginering.
+- [ ] **Transponder invoeren op de startpagina** — Ga van het openbare overzicht naar persoonlijke trainingen.
+- [ ] **Klassement** (`/klassement`) — Kies een beschikbare baan, waaronder Haarlem en Leiden. Navigeer per dag, week, maand, seizoen of eigen periode. Rangschik op rondes, kilometers, snelste ronde, topsnelheid, trainingen, schaatsdagen of langste training. Herstel zoeken, paginering, gelijke scores en zicht op de volledigheid van de gegevens.
+- [ ] **Persoonlijk klassement** — Markeer de eigen positie en toon het positieverloop en het verschil tot de volgende doelen. Herstel favorieten, vrienden en eigen groepen. Deel openbare baan- en periodefilters via een link. Persoonlijke selecties horen alleen op het apparaat van de gebruiker. Toon de bordnaam zoals aangeleverd, met de volledige transpondercode als terugval wanneer beschikbaar.
+- [ ] **Transponders en profiel** (`/profiel`) — Voeg meerdere transponders toe, geef ze een lokale naam en wissel van actieve transponder. Het loskoppelen van een transponder laat het bijbehorende trainingsdagboek beschikbaar voor later.
+- [ ] **Overzicht en trainingslijst** (`/` en `/trainingen`) — Laad huidig en vorig seizoen afzonderlijk. Toon recente trainingen en hun afstand. Zoek op baan of datum, filter op seizoen en sorteer op datum, afstand, topsnelheid of rondes. Behoud de selectie bij terugnavigeren. Toon bruikbare deelresultaten als één seizoen faalt of alleen een samenvatting beschikbaar is.
+- [ ] **Trainingsdetail** (`/trainingen/:id`) — Open een training via haar eigen ID. Toon alle rondetijden, snelheid en het gemiddelde over vijf aaneengesloten actieve rondes. Synchroniseer rondeselectie tussen tabel en grafiek. Herstel vergroten, uitzoomen bij uitschieters, snelste ronde en vergelijking met een eerdere training op dezelfde baan en baanlengte.
+- [ ] **Blokken en records** — Detecteer onder meer inrijden, intervallen, pauzes en uitrijden. Laat gebruikers het type van een rondeselectie aanpassen. Herbereken inzichten en beste reeksen na een correctie. Een record verwijst naar de betreffende rondes. Maak geschatte deelrondes zichtbaar en onderbreek reeksen bij pauzes of ontbrekende detecties.
+- [ ] **Trainingsdagboek** — Bewaar per transponder en training een notitie en techniekscores van één tot vijf. Toon uitleg bij de beoordelingspunten en houd eerdere losse notities en checklistwaarden leesbaar.
+- [ ] **Progressie en seizoensdoel** (`/progressie`) — Vergelijk huidig en vorig seizoen, ook per baan. Toon maandafstanden, seizoensopbouw, rondetijdverdeling, langste training, beste week en persoonlijke records. Herstel het lokale afstandsdoel per seizoen en transponder, inclusief mijlpalen, resterende afstand en overschrijding.
 
-- **Framework**: Angular 22 with standalone components
-- **UI Library**: Taiga UI 5.39.0 with ice-blue theme
-- **Styling**: SCSS with CSS custom properties
-- **Build Tool**: Angular CLI with esbuild
-- **Testing**: Vitest + jsdom
-- **Linting**: ESLint + Prettier
+**Wat al beschikbaar is.** In `domain/training/` staan onder meer de tijd- en afstandsrecords, blokdetectie en -correctie, trainingsvergelijking, gemiddelden, histogrammen, cumulatieve afstanden en doelvoortgang. Gebruik de domeintests als referentie voor eenheden, verschillende baanlengtes en de Amsterdamse week- en seizoensgrenzen.
 
-## Features
-
-### Current
-
-- **Dashboard**: Welcome page with navigation
-- **Weekly Leaderboard**: Haarlem standings for current week
-- **Responsive Design**: Optimized for mobile and desktop
-- **API Integration**: Connects to existing backend standings endpoint
-
-### Path Aliases
-
-TypeScript paths are configured for cleaner imports:
-
-- `@pages/*` → `src/app/pages/*`
-- `@services/*` → `src/app/services/*`
-- `@features/*` → `src/app/features/*`
-- `@environment/*` → `src/environments/*`
-
-## Deployment
-
-The application builds to `dist/cadology-front/` and is deployed via the existing pipeline.
-
-**Build Output**: ~123 KB (gzipped) for production bundles
-
-## Theme & Styling
-
-The application uses an ice-blue theme with the following color system:
-
-- **Primary**: `#0ea5e9` (ice blue)
-- **Secondary**: `#64748b` (slate)
-- **Background**: White with subtle off-white accents
-- **Text**: Dark slate for primary, medium slate for secondary
-
-Customize theme in `src/styles.scss` using CSS custom properties.
-
-## Testing
-
-```bash
-npm test -- --watch=false   # Run all tests once
-npm test                      # Run in watch mode
-npm run lint                  # Check code quality
-```
-
-Domain tests for training calculations are also available:
-
-```bash
-node --test functions/cadology.test.mjs
-```
-
-## API Integration
-
-The frontend communicates with the backend API for:
-
-- Leaderboard standings
-- Training statistics
-- User profiles
-
-Base URL: `environment.apiUrl` (set in `src/environments/environment.ts`)
-
-**Endpoints used**:
-
-- `GET /standings?location=<location>&period=<period>&date=<date>`
-
-## Roadmap
-
-See [ROADMAP.md](./ROADMAP.md) for planned features, archived functionality, and development guidelines.
-
-## Resources
-
-- [Taiga UI Documentation](https://taiga-ui.io)
-- [Angular 22 Guide](https://angular.dev)
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
+**Bestaande browsergegevens.** Sluit bij herstel aan op `cad.chips`, `chipCode`, `cad.entry.<code>.<id>`, `cad.goal.<code>.<seizoen>`, `cad.boardPrefs`, `cad.favorites` en `cad.groups`. De oudere sleutels `notes` en `cad-checklist` werden ook gelezen.

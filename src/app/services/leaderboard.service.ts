@@ -1,49 +1,32 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { environment } from '@environment/environment';
-import { Observable } from 'rxjs';
+import { inject, Injectable } from '@angular/core';
+import { environment } from '../../environments/environment';
 
-export interface LeaderboardEntry {
-  name: string;
+export interface StandingsRow {
+  rank: number;
+  pos: number;
+  name: string | null;
   laps: number;
-  distance: number;
-  fastest: number;
-  speed: number;
-  activities: number;
-  days: number;
-  longest: number;
+  metres: number;
 }
 
-export interface LeaderboardResponse {
-  leaderboard: LeaderboardEntry[];
-  period: {
-    start: string;
-    end: string;
-  };
+export interface WeeklyStandings {
+  rows: StandingsRow[];
+  start: string;
+  end: string;
+  page: number;
+  participants: number;
+  updated: string | null;
+  partial: boolean;
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class LeaderboardService {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
-  getWeeklyLeaderboard(
-    location = 'haarlem',
-    date?: string,
-  ): Observable<LeaderboardResponse> {
-    const params: Partial<Record<string, string>> = {
-      location,
-      period: 'week',
-    };
-
-    if (date) {
-      params['date'] = date;
-    }
-
-    return this.http.get<LeaderboardResponse>(
-      `${environment.apiUrl}/standings`,
-      { params: params as Record<string, string> },
-    );
+  getHaarlemWeek(page: number) {
+    return this.http.get<WeeklyStandings>(`${environment.apiUrl}/standings`, {
+      params: { rinkId: 2822, period: 'week', metric: 'laps', page },
+    });
   }
 }
