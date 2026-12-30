@@ -1,73 +1,58 @@
-@let result = state | async;
-@if (result) {
-  @switch (result.status) {
-    @case ("ready") {
-      @let board = result.board;
-      <p>
-        {{ board.start + "T00:00:00Z" | date: "d MMM" : "UTC" }} –
-        {{ board.end + "T00:00:00Z" | date: "d MMM y" : "UTC" }} ·
-        {{ board.participants }} deelnemers
-      </p>
-      @if (board.partial) {
-        <p role="status">
-          Voorlopige stand. Er kunnen nog resultaten bijkomen.
-        </p>
-      }
-      @if (board.rows.length) {
-        <cad-standings-table
-          [rows]="preview() ? board.rows.slice(0, 5) : board.rows"
-          [showDistance]="!preview()"
-        />
-      } @else {
-        <p>Er zijn nog geen resultaten voor deze week.</p>
-      }
-      @if (!preview() && (board.page > 1 || board.participants > 50)) {
-        <nav aria-label="Klassement doorbladeren">
-          <button
-            tuiButton
-            type="button"
-            size="s"
-            appearance="secondary"
-            [disabled]="board.page === 1"
-            (click)="openPage(board.page - 1)"
-          >
-            Vorige
-          </button>
-          <span>Pagina {{ board.page }}</span>
-          <button
-            tuiButton
-            type="button"
-            size="s"
-            appearance="secondary"
-            [disabled]="board.page * 50 >= board.participants"
-            (click)="openPage(board.page + 1)"
-          >
-            Volgende
-          </button>
-        </nav>
-      }
-      @if (board.updated) {
-        <p>
-          <small
-            >Bijgewerkt op {{ board.updated | date: "d MMM, HH:mm" }}</small
-          >
-        </p>
-      }
-    }
-    @case ("error") {
-      <p role="alert">Het weekklassement kon niet worden geladen.</p>
-      <button
-        tuiButton
-        type="button"
-        size="s"
-        appearance="secondary"
-        (click)="retry()"
-      >
-        Opnieuw proberen
-      </button>
-    }
-    @default {
-      <p role="status">Weekklassement ophalen…</p>
-    }
-  }
-}
+@let result = state | async; @if (result) { @switch (result.status) { @case
+("ready") { @let board = result.board;
+<p>
+  {{ board.start + "T00:00:00Z" | date: "d MMM" : "UTC" }} – {{ board.end +
+  "T00:00:00Z" | date: "d MMM y" : "UTC" }} · {{ board.participants }}
+  deelnemers
+</p>
+@if (board.partial) {
+<p role="status">Voorlopige stand. Er kunnen nog resultaten bijkomen.</p>
+} @if (board.rows.length) {
+<cad-standings-table
+  [rows]="preview() ? board.rows.slice(0, 5) : board.rows"
+  [showDistance]="!preview()"
+/>
+} @else {
+<p>Er zijn nog geen resultaten voor deze week.</p>
+} @if (!preview() && (board.page > 1 || board.participants > 50)) {
+<nav aria-label="Klassement doorbladeren">
+  <button
+    tuiButton
+    type="button"
+    size="s"
+    appearance="secondary"
+    [disabled]="board.page === 1"
+    (click)="openPage(board.page - 1)"
+  >
+    Vorige
+  </button>
+  <span>Pagina {{ board.page }}</span>
+  <button
+    tuiButton
+    type="button"
+    size="s"
+    appearance="secondary"
+    [disabled]="board.page * 50 >= board.participants"
+    (click)="openPage(board.page + 1)"
+  >
+    Volgende
+  </button>
+</nav>
+} @if (board.updated) {
+<p>
+  <small>Bijgewerkt op {{ board.updated | date: "d MMM, HH:mm" }}</small>
+</p>
+} } @case ("error") {
+<p role="alert">Het weekklassement kon niet worden geladen.</p>
+<button
+  tuiButton
+  type="button"
+  size="s"
+  appearance="secondary"
+  (click)="retry()"
+>
+  Opnieuw proberen
+</button>
+} @default {
+<p role="status">Weekklassement ophalen…</p>
+} } }

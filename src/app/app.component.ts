@@ -5,7 +5,7 @@ import { TuiRoot } from '@taiga-ui/core';
 @Component({
   selector: 'cad-root',
   standalone: true,
-  imports: [RouterOutlet, TuiRoot],
+  imports: [RouterOutlet, TuiRoot, TuiRoot],
   template: `
     <tui-root>
       <router-outlet />

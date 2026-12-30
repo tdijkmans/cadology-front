@@ -16,12 +16,9 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideHttpClient(),
-    provideTaiga({
-      fontScaling: true,
-      scrollbars: 'custom',
-      apis: 'stable',
-    }),
+
     { provide: LOCALE_ID, useValue: 'nl' },
+    provideTaiga(),
   ],
 };
 

@@ -1,24 +1,27 @@
 :root {
-  --tui-background-base-alt: #edf6fb;
-  --tui-background-accent-1: #126699;
-  --tui-text-action: #126699;
+  // --tui-background-base-alt: #edf6fb;
+  // --tui-background-accent-1: #126699;
+  // --tui-text-action: #126699;
 }
 
 body {
   margin: 0;
   background: var(--tui-background-base-alt);
 }
+
 main {
   max-inline-size: 46rem;
   margin-inline: auto;
   padding: clamp(1rem, 4vw, 3rem);
 }
+
 main > section {
   margin-block: 1.5rem;
   padding: clamp(1rem, 3vw, 2rem);
   background: var(--tui-background-base);
   border-radius: var(--tui-radius-l);
 }
+
 nav {
   display: flex;
   align-items: center;
