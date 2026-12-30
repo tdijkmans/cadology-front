@@ -73,7 +73,19 @@ main > section {
 nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.5rem;
-  margin-block-start: 1rem;
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding: 0.75rem clamp(1rem, 4vw, 3rem) 0;
+  flex-wrap: wrap;
+}
+
+nav a {
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--tui-radius-s);
+}
+
+nav a.active {
+  background: var(--tui-background-neutral-1);
 }

@@ -1,0 +1,62 @@
+<section class="transponder-manager" aria-labelledby="transponder-heading">
+  <h2 tuiTitle id="transponder-heading">Mijn transponders</h2>
+
+  @if (service.transponders().length) {
+  <ul class="transponder-list" aria-label="Transponders">
+    @for (chip of service.transponders(); track chip.code) {
+    <li>
+      <span>
+        <strong>{{ chip.name }}</strong>
+        <small>{{ chip.code }}</small>
+      </span>
+      @if (service.active() === chip.code) {
+      <button tuiButton type="button" size="s" appearance="secondary" disabled>Actief</button>
+      } @else {
+      <button tuiButton type="button" size="s" appearance="secondary" (click)="select(chip.code)">Activeren</button>
+      } @if (editingCode() === chip.code) {
+      <label class="rename-field">
+        Nieuwe naam
+        <input [value]="editingName()" (input)="setEditingName($event)" />
+      </label>
+      <button tuiButton type="button" size="s" appearance="primary" (click)="saveName()">Opslaan</button>
+      } @else {
+      <button tuiButton type="button" size="s" appearance="flat" (click)="beginRename(chip.code, chip.name)">
+        Naam wijzigen
+      </button>
+      }
+      <button tuiButton type="button" size="s" appearance="flat" (click)="remove(chip.code)">Loskoppelen</button>
+    </li>
+    }
+  </ul>
+  } @else {
+  <div tuiNotification size="s" appearance="info" role="status">
+    Nog geen transponder gekoppeld. De openbare startpagina blijft gewoon beschikbaar.
+  </div>
+  }
+
+  <form (submit)="add(); $event.preventDefault()">
+    <label>
+      Transpondercode
+      <input
+        name="code"
+        autocomplete="off"
+        [value]="code()"
+        (input)="setCode($event)"
+        placeholder="Bijvoorbeeld AB-1234"
+        required />
+    </label>
+    <label>
+      Lokale naam
+      <input
+        name="name"
+        autocomplete="off"
+        [value]="name()"
+        (input)="setName($event)"
+        placeholder="Bijvoorbeeld Race-schaatsen" />
+    </label>
+    @if (error()) {
+    <div tuiNotification size="s" appearance="alert" role="alert">{{ error() }}</div>
+    }
+    <button tuiButton type="submit" size="m" appearance="primary">Transponder toevoegen</button>
+  </form>
+</section>

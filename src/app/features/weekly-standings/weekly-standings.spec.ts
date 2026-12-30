@@ -55,7 +55,7 @@ describe('public Haarlem standings', () => {
 
   it('shows the public top five on the homepage with official ranks and board names', async () => {
     await harness.navigateByUrl('/');
-    expect(page().textContent).toContain('ophalen');
+    expect(page().textContent).toContain('Weekklassement Haarlem');
     request().flush(board);
     await detect();
     expect(page().querySelectorAll('tbody tr')).toHaveLength(5);
