@@ -7,12 +7,7 @@ interface Bin {
 }
 
 /** Bins are in seconds. normalizedCount is a percentage of all input laps. */
-export function getBinnedData(
-  data: number[],
-  binStart = 24,
-  binEnd = 60,
-  binWidth = 1,
-): Bin[] {
+export function getBinnedData(data: number[], binStart = 24, binEnd = 60, binWidth = 1): Bin[] {
   const bins: Bin[] = [];
   const totalCount = data.length;
 
@@ -72,10 +67,7 @@ export function getCumulatingSeasonDistance(season: Activity[]) {
   return quantifiedSeason
     .sort((a, b) => a.time - b.time)
     .map((activity) => {
-      cumulativeDistance += distanceFromLapCount(
-        activity.lapCount,
-        activity.trackLength,
-      );
+      cumulativeDistance += distanceFromLapCount(activity.lapCount, activity.trackLength);
       cumulativeLapCount += activity.lapCount;
       cumulativeTrainingMinutes += activity.totalTrainingMinutes;
 
@@ -92,7 +84,5 @@ export function getCumulatingSeasonDistance(season: Activity[]) {
 
 /** Converts lap count and rink length in metres to kilometres. */
 export function distanceFromLapCount(lapCount: number, trackLength: number) {
-  return Number.isFinite(trackLength) && trackLength > 0
-    ? (trackLength * lapCount) / 1000
-    : 0;
+  return Number.isFinite(trackLength) && trackLength > 0 ? (trackLength * lapCount) / 1000 : 0;
 }

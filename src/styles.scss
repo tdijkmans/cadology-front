@@ -1,45 +1,79 @@
-:root {
-  /* Ice blue theme colors */
-  --tui-primary: #0ea5e9; /* Ice blue */
-  --tui-primary-bg: #e0f2f7;
-  --tui-secondary: #64748b;
-  --tui-secondary-bg: #f1f5f9;
-  --tui-error: #dc2626;
-  --tui-error-bg: #fee2e2;
-  --tui-success: #16a34a;
-  --tui-success-bg: #dcfce7;
-  --tui-warning: #ea580c;
-  --tui-warning-bg: #fed7aa;
+:root,
+[tuiTheme='light'] {
+  // /* Tekst */
+  // --tui-text-primary: #163247;
+  // --tui-text-secondary: #527084;
+  // --tui-text-tertiary: #7892a3;
+  // --tui-text-action: #1679a8;
+  // --tui-text-positive: #16856b;
+  // --tui-text-negative: #c34d5a;
+  // --tui-text-warning: #a56b13;
+  // --tui-text-info: #2876a3;
 
-  --tui-text-primary: #1e293b;
-  --tui-text-secondary: #64748b;
-  --tui-background-primary: #ffffff;
-  --tui-background-secondary: #f8fafc;
-  --tui-background-tertiary: #f1f5f9;
-  --tui-border-normal: #e2e8f0;
+  // /* Achtergronden */
+  // --tui-background-base: #f5fbff;
+  // --tui-background-neutral-1: #eaf5fb;
+  // --tui-background-neutral-1-hover: #dfedf6;
+  // --tui-background-neutral-1-pressed: #d2e6f1;
+  // --tui-background-neutral-2: #dcecf5;
+  // --tui-background-neutral-2-hover: #cfe3ef;
+  // --tui-background-neutral-2-pressed: #bfd9e8;
+  // --tui-background-elevation-1: #ffffff;
+  // --tui-background-elevation-2: #ffffff;
+  // --tui-background-elevation-3: #f8fcff;
+
+  // /* Accentkleuren */
+  // --tui-background-accent-1: #258bb8;
+  // --tui-background-accent-1-hover: #197aa8;
+  // --tui-background-accent-1-pressed: #146b95;
+  // --tui-background-accent-2: #72c8e8;
+  // --tui-background-accent-2-hover: #58b9de;
+  // --tui-background-accent-2-pressed: #3fa8d0;
+  // --tui-background-accent-opposite: #163247;
+  // --tui-background-accent-opposite-hover: #24485f;
+  // --tui-background-accent-opposite-pressed: #0e2637;
+
+  // /* Tekst op accentvlakken */
+  // --tui-text-primary-on-accent-1: #ffffff;
+  // --tui-text-primary-on-accent-2: #123247;
+
+  // /* Statuskleuren */
+  // --tui-status-positive: #16856b;
+  // --tui-status-negative: #c34d5a;
+  // --tui-status-warning: #a56b13;
+  // --tui-status-info: #2876a3;
+
+  // /* Overige UI-kleuren */
+  // --tui-border-normal: #c9deea;
+  // --tui-border-hover: #9fc4d7;
+  // --tui-border-focus: #258bb8;
+  // --tui-service-backdrop: rgb(22 50 71 / 35%);
+  // --tui-service-selection-background: #b9e7f7;
+  // --tui-service-autofill-background: #e8f7ff;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html,
 body {
   margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
-    Cantarell, sans-serif;
-  color: var(--tui-text-primary);
-  background-color: var(--tui-background-primary);
+  background: var(--tui-background-base-alt);
 }
 
-body {
-  line-height: 1.5;
+main {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
 }
 
-app-root {
-  display: block;
-  height: 100%;
+main > section {
+  margin-block: 1.5rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--tui-background-base);
+  border-radius: var(--tui-radius-l);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
 }

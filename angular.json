@@ -29,12 +29,26 @@
                 "input": "public"
               },
               {
+                "glob": "**/*",
+                "input": "node_modules/@taiga-ui/icons/src",
+                "output": "assets/taiga-ui/icons"
+              },
+              {
                 "glob": "_redirects",
                 "input": "src",
                 "output": "/"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/@taiga-ui/icons/src",
+                "output": "assets/taiga-ui/icons"
               }
             ],
-            "styles": ["src/styles.scss", "src/dashboard.scss"],
+            "styles": [
+              "node_modules/@taiga-ui/styles/taiga-ui-theme.css",
+              "node_modules/@taiga-ui/styles/taiga-ui-fonts.css",
+              "src/styles.scss"
+            ],
             "scripts": []
           },
           "configurations": {

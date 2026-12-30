@@ -1,49 +1,31 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { environment } from '@environment/environment';
-import { Observable } from 'rxjs';
+import { httpResource } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { environment } from '../../environments/environment';
 
-export interface LeaderboardEntry {
-  name: string;
-  laps: number;
-  distance: number;
-  fastest: number;
-  speed: number;
-  activities: number;
-  days: number;
-  longest: number;
-}
+import type { StandingsQuery, WeeklyStandings } from './leaderboard.service.interface';
 
-export interface LeaderboardResponse {
-  leaderboard: LeaderboardEntry[];
-  period: {
-    start: string;
-    end: string;
-  };
-}
-
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class LeaderboardService {
-  private http = inject(HttpClient);
+  getStandingsResource(query: () => StandingsQuery) {
+    return httpResource<WeeklyStandings>(() => {
+      const request = query();
+      const params = new URLSearchParams({
+        rinkId: String(request.rinkId),
+        period: request.period,
+        metric: request.metric,
+        page: String(request.page),
+      });
 
-  getWeeklyLeaderboard(
-    location = 'haarlem',
-    date?: string,
-  ): Observable<LeaderboardResponse> {
-    const params: Partial<Record<string, string>> = {
-      location,
+      return `${environment.apiUrl}/standings?${params.toString()}`;
+    });
+  }
+
+  getHaarlemWeekResource(page: () => number) {
+    return this.getStandingsResource(() => ({
+      rinkId: 2822,
       period: 'week',
-    };
-
-    if (date) {
-      params['date'] = date;
-    }
-
-    return this.http.get<LeaderboardResponse>(
-      `${environment.apiUrl}/standings`,
-      { params: params as Record<string, string> },
-    );
+      metric: 'laps',
+      page: page(),
+    }));
   }
 }

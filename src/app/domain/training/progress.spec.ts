@@ -20,11 +20,7 @@ describe('Personal progress', () => {
     expect(series.every((e) => e.start === 1)).toBe(true);
     const b = { ...a, activityId: 2 };
     const c = { ...a, trackLength: 250 };
-    const best = winners([
-      ...series,
-      ...lapBests(b, b.laps),
-      ...lapBests(c, c.laps),
-    ]);
+    const best = winners([...series, ...lapBests(b, b.laps), ...lapBests(c, c.laps)]);
     expect(best.length).toBe(10);
     expect(best[0].activity).toBe(a);
     expect(lapBests({ ...a, trackLength: 0 }, a.laps)).toEqual([]);
@@ -46,18 +42,13 @@ describe('Personal progress', () => {
   it('compares valid earlier rides on the same rink and ignores summaries for time differences', () => {
     const a = ride(1, [32, 28, 120]);
     const b = ride(2, [33, 31], '2026-07-06T08:00:00Z');
-    expect(
-      comparable(a, [
-        a,
-        { ...b, trackLength: 250 },
-        { ...b, location: 'Leiden' },
-        b,
-      ]),
-    ).toEqual([b]);
+    expect(comparable(a, [a, { ...b, trackLength: 250 }, { ...b, location: 'Leiden' }, b])).toEqual([b]);
     expect(comparable({ ...a, trackLength: 0 }, [b])).toEqual([]);
-    expect(
-      compareRides(a, b, activeLaps(a, trainingBlocks(a)), b.laps),
-    ).toMatchObject({ mean: -2, best: -3, here: { count: 2 } });
+    expect(compareRides(a, b, activeLaps(a, trainingBlocks(a)), b.laps)).toMatchObject({
+      mean: -2,
+      best: -3,
+      here: { count: 2 },
+    });
     expect(compareRides(a, { ...b, laps: [] }, a.laps, [])).toBeNull();
     expect(compareRides(a, { ...b, lapCount: 4 }, a.laps, b.laps)).toBeNull();
     expect(compareRides(a, b, [], [])).toBeNull();

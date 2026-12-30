@@ -1,15 +1,5 @@
 import type { Activity } from './activity';
-import {
-  analyse,
-  clock,
-  detect,
-  efforts,
-  metres,
-  replaceRange,
-  seasonSummary,
-  seasonYear,
-  winners,
-} from './analysis';
+import { analyse, clock, detect, efforts, metres, replaceRange, seasonSummary, seasonYear, winners } from './analysis';
 
 function ride(trackLength: number, times: number[]): Activity {
   let t = Date.parse('2026-07-01T10:00:00Z');
@@ -68,9 +58,7 @@ describe('Skating analysis', () => {
     expect(efforts(ride(250, [30, 0, 31]))).toEqual([]);
   });
   it('maximises distance over time and minimises time over distance', () => {
-    const all = winners(
-      [30, 31].flatMap((t) => efforts(ride(250, Array(120).fill(t)))),
-    );
+    const all = winners([30, 31].flatMap((t) => efforts(ride(250, Array(120).fill(t)))));
     expect(all.find((e) => e.target === 1800)).toMatchObject({
       value: 15000,
       estimated: false,
@@ -80,9 +68,7 @@ describe('Skating analysis', () => {
     expect(clock(59.9998)).toBe('1:00,000');
   });
   it('identifies pauses and preserves untouched ranges when editing', () => {
-    const blocks = detect(
-      ride(250, [45, 30, 30, 30, 27, 27, 30, 70, 30, 40]).laps,
-    );
+    const blocks = detect(ride(250, [45, 30, 30, 30, 27, 27, 30, 70, 30, 40]).laps);
     expect(blocks.map((b) => b.label)).toEqual([
       'Inrijden',
       'Duurblok',
@@ -94,11 +80,9 @@ describe('Skating analysis', () => {
     ]);
     const edited = replaceRange(blocks, 2, 4, 'Versnelling');
     expect(edited[2]).toEqual({ start: 2, end: 4, label: 'Versnelling' });
-    expect(
-      edited.flatMap((b) =>
-        Array.from({ length: b.end - b.start + 1 }, (_, i) => b.start + i),
-      ),
-    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(edited.flatMap((b) => Array.from({ length: b.end - b.start + 1 }, (_, i) => b.start + i))).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
     expect(analyse(ride(250, [32, 31, 30, 36]).laps)).toMatchObject({
       fastest: 2,
       longest: 3,

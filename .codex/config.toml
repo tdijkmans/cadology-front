@@ -1,0 +1,7 @@
+[mcp_servers.angular-cli]
+command = "npx"
+args = ["--no-install", "ng", "mcp"]
+
+[mcp_servers.taiga-ui]
+command = "npx"
+args = ["--yes", "@taiga-ui/mcp@0.5.0", "--source-url=https://taiga-ui.dev/llms-full.txt"]

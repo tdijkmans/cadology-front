@@ -5,9 +5,5 @@ import { environment } from './environments/environment';
 const env = environment;
 
 bootstrapApplication(AppComponent, appConfig)
-  .then(() =>
-    console.log(
-      `🚀 Application is running ${env.production ? '' : 'in development mode'}`,
-    ),
-  )
+  .then(() => console.log(`🚀 Application is running ${env.production ? '' : 'in development mode'}`))
   .catch((err) => console.error(err));

@@ -1,17 +1,15 @@
 import type { Routes } from '@angular/router';
-import { DashboardComponent } from '@pages/dashboard/dashboard.component';
 
 export const routes: Routes = [
   {
     path: '',
-    component: DashboardComponent,
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
     path: 'weekklassement',
-    loadComponent: () =>
-      import('@pages/leaderboard/leaderboard.component').then(
-        (m) => m.LeaderboardComponent,
-      ),
+    loadComponent: () => import('./pages/leaderboard/leaderboard.component').then((m) => m.LeaderboardComponent),
   },
+  { path: 'klassement', redirectTo: 'weekklassement', pathMatch: 'full' },
   { path: '**', redirectTo: '' },
 ];
