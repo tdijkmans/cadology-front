@@ -6,15 +6,6 @@ import { WeeklyStandingsFeature } from '../../features/weekly-standings/weekly-s
 @Component({
   selector: 'cad-dashboard',
   imports: [RouterLink, TuiLink, TuiTitle, WeeklyStandingsFeature],
-  template: `
-    <main>
-      <h1 tuiTitle>Mijn IJstijden</h1>
-      <section aria-labelledby="week-heading">
-        <h2 tuiTitle id="week-heading">Weekklassement Haarlem</h2>
-        <cad-weekly-standings [preview]="true" />
-        <a tuiLink routerLink="/weekklassement">Volledig weekklassement</a>
-      </section>
-    </main>
-  `,
+  templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {}

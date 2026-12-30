@@ -1,8 +1,4 @@
-import {
-  getBinnedData,
-  getCumulatingDistance,
-  getCumulatingSeasonDistance,
-} from './statistics';
+import { getBinnedData, getCumulatingDistance, getCumulatingSeasonDistance } from './statistics';
 import { ride } from './training.fixture';
 
 describe('Training statistics', () => {
@@ -28,10 +24,8 @@ describe('Training statistics', () => {
       [0.8, 2, 1],
       [1.05, 3, 3],
     ]);
-    expect(
-      getCumulatingDistance(first.laps.slice().reverse(), 400).map(
-        (row) => row.cumulativeDistance,
-      ),
-    ).toEqual([0.4, 0.8]);
+    expect(getCumulatingDistance(first.laps.slice().reverse(), 400).map((row) => row.cumulativeDistance)).toEqual([
+      0.4, 0.8,
+    ]);
   });
 });

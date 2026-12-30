@@ -1,27 +1,5 @@
 {
-  "tabWidth": 2,
-  "useTabs": false,
-  "printWidth": 100,
-  "singleQuote": true,
-  "semi": true,
-  "trailingComma": "all",
-  "bracketSpacing": true,
-  "bracketSameLine": false,
-  "arrowParens": "always",
-  "endOfLine": "lf",
-  "htmlWhitespaceSensitivity": "ignore",
-  "overrides": [
-    {
-      "files": "*.html",
-      "options": {
-        "singleAttributePerLine": true
-      }
-    },
-    {
-      "files": "*.md",
-      "options": {
-        "proseWrap": "preserve"
-      }
-    }
-  ]
+  "bracketSameLine": true,
+  "printWidth": 120,
+  "singleQuote": true
 }

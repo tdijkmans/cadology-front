@@ -1,7 +1,55 @@
-:root {
-  // --tui-background-base-alt: #edf6fb;
-  // --tui-background-accent-1: #126699;
-  // --tui-text-action: #126699;
+:root,
+[tuiTheme='light'] {
+  // /* Tekst */
+  // --tui-text-primary: #163247;
+  // --tui-text-secondary: #527084;
+  // --tui-text-tertiary: #7892a3;
+  // --tui-text-action: #1679a8;
+  // --tui-text-positive: #16856b;
+  // --tui-text-negative: #c34d5a;
+  // --tui-text-warning: #a56b13;
+  // --tui-text-info: #2876a3;
+
+  // /* Achtergronden */
+  // --tui-background-base: #f5fbff;
+  // --tui-background-neutral-1: #eaf5fb;
+  // --tui-background-neutral-1-hover: #dfedf6;
+  // --tui-background-neutral-1-pressed: #d2e6f1;
+  // --tui-background-neutral-2: #dcecf5;
+  // --tui-background-neutral-2-hover: #cfe3ef;
+  // --tui-background-neutral-2-pressed: #bfd9e8;
+  // --tui-background-elevation-1: #ffffff;
+  // --tui-background-elevation-2: #ffffff;
+  // --tui-background-elevation-3: #f8fcff;
+
+  // /* Accentkleuren */
+  // --tui-background-accent-1: #258bb8;
+  // --tui-background-accent-1-hover: #197aa8;
+  // --tui-background-accent-1-pressed: #146b95;
+  // --tui-background-accent-2: #72c8e8;
+  // --tui-background-accent-2-hover: #58b9de;
+  // --tui-background-accent-2-pressed: #3fa8d0;
+  // --tui-background-accent-opposite: #163247;
+  // --tui-background-accent-opposite-hover: #24485f;
+  // --tui-background-accent-opposite-pressed: #0e2637;
+
+  // /* Tekst op accentvlakken */
+  // --tui-text-primary-on-accent-1: #ffffff;
+  // --tui-text-primary-on-accent-2: #123247;
+
+  // /* Statuskleuren */
+  // --tui-status-positive: #16856b;
+  // --tui-status-negative: #c34d5a;
+  // --tui-status-warning: #a56b13;
+  // --tui-status-info: #2876a3;
+
+  // /* Overige UI-kleuren */
+  // --tui-border-normal: #c9deea;
+  // --tui-border-hover: #9fc4d7;
+  // --tui-border-focus: #258bb8;
+  // --tui-service-backdrop: rgb(22 50 71 / 35%);
+  // --tui-service-selection-background: #b9e7f7;
+  // --tui-service-autofill-background: #e8f7ff;
 }
 
 body {

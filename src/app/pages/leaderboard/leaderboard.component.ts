@@ -6,14 +6,6 @@ import { WeeklyStandingsFeature } from '../../features/weekly-standings/weekly-s
 @Component({
   selector: 'cad-leaderboard',
   imports: [RouterLink, TuiLink, TuiTitle, WeeklyStandingsFeature],
-  template: `
-    <main>
-      <a tuiLink routerLink="/">Terug naar overzicht</a>
-      <section aria-labelledby="week-heading">
-        <h1 tuiTitle id="week-heading">Weekklassement Haarlem</h1>
-        <cad-weekly-standings />
-      </section>
-    </main>
-  `,
+  templateUrl: './leaderboard.component.html',
 })
 export class LeaderboardComponent {}

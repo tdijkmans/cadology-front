@@ -1,42 +1,34 @@
-import { AsyncPipe, DatePipe } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
-import { TuiButton } from '@taiga-ui/core';
-import {
-  BehaviorSubject,
-  catchError,
-  map,
-  of,
-  startWith,
-  switchMap,
-} from 'rxjs';
-import { StandingsTable } from '../../components/standings-table/standings-table';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, inject, input, signal } from '@angular/core';
+import { TuiTable, TuiTablePagination, type TuiTablePaginationEvent } from '@taiga-ui/addon-table';
+import { TuiButton, TuiLoader, TuiNotification } from '@taiga-ui/core';
 import { LeaderboardService } from '../../services/leaderboard.service';
 
 @Component({
   selector: 'cad-weekly-standings',
-  imports: [AsyncPipe, DatePipe, StandingsTable, TuiButton],
+  imports: [DatePipe, DecimalPipe, TuiButton, TuiNotification, TuiTable, TuiTablePagination, TuiLoader],
   templateUrl: './weekly-standings.html',
+  styleUrl: './weekly-standings.scss',
 })
 export class WeeklyStandingsFeature {
-  readonly preview = input(false);
-  private readonly api = inject(LeaderboardService);
-  private readonly requestedPage = new BehaviorSubject(1);
+  preview = input(false);
+  pageSize = 50;
+  pageSizeOptions = [this.pageSize];
+  private leaderboardService = inject(LeaderboardService);
+  private requestedPage = signal(1);
 
-  protected readonly state = this.requestedPage.pipe(
-    switchMap((page) =>
-      this.api.getHaarlemWeek(page).pipe(
-        map((board) => ({ status: 'ready' as const, board })),
-        catchError(() => of({ status: 'error' as const })),
-        startWith({ status: 'loading' as const }),
-      ),
-    ),
-  );
+  boardResource = this.leaderboardService.getHaarlemWeekResource(this.requestedPage);
 
-  protected openPage(page: number) {
-    this.requestedPage.next(page);
+  openPage(page: number) {
+    this.requestedPage.set(page);
+    this.boardResource.reload();
   }
 
-  protected retry() {
-    this.openPage(this.requestedPage.value);
+  retry() {
+    this.boardResource.reload();
+  }
+
+  onPagination({ page }: TuiTablePaginationEvent) {
+    this.openPage(page + 1);
   }
 }

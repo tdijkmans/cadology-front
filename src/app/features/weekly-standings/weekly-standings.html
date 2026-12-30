@@ -1,58 +1,55 @@
-@let result = state | async; @if (result) { @switch (result.status) { @case
-("ready") { @let board = result.board;
-<p>
-  {{ board.start + "T00:00:00Z" | date: "d MMM" : "UTC" }} – {{ board.end +
-  "T00:00:00Z" | date: "d MMM y" : "UTC" }} · {{ board.participants }}
-  deelnemers
-</p>
+@if (boardResource.isLoading()) {
+<tui-loader size="s" appearance="primary" />
+} @else if (boardResource.error()) {
+<div tuiNotification size="s" appearance="alert" role="alert">Het weekklassement kon niet worden geladen.</div>
+<button tuiButton type="button" size="s" appearance="secondary" (click)="retry()">Opnieuw proberen</button>
+} @else if (boardResource.value(); as board) {
+<div tuiNotification size="m" appearance="info">
+  {{ board.start + "T00:00:00Z" | date: "d MMM" : "UTC" }} – {{ board.end + "T00:00:00Z" | date: "d MMM y" : "UTC" }} ·
+  {{ board.participants }} deelnemers
+</div>
 @if (board.partial) {
-<p role="status">Voorlopige stand. Er kunnen nog resultaten bijkomen.</p>
+<div tuiNotification size="s" appearance="warning" role="status">
+  Voorlopige stand. Er kunnen nog resultaten bijkomen.
+</div>
 } @if (board.rows.length) {
-<cad-standings-table
-  [rows]="preview() ? board.rows.slice(0, 5) : board.rows"
-  [showDistance]="!preview()"
-/>
+<table tuiTable aria-label="Weekklassement Haarlem op aantal rondes">
+  <thead>
+    <tr>
+      <th tuiTh scope="col">Plek</th>
+      <th tuiTh scope="col">Rijder</th>
+      <th tuiTh scope="col">Rondes</th>
+      @if (!preview()) {
+      <th tuiTh scope="col">km</th>
+      }
+    </tr>
+  </thead>
+  <tbody tuiTbody>
+    @for (row of (preview() ? board.rows.slice(0, 5) : board.rows); track row.pos) {
+    <tr>
+      <td tuiTd>{{ row.rank }}</td>
+      <td tuiTd>
+        <bdi>{{ row.name || '—' }}</bdi>
+      </td>
+      <td tuiTd>{{ row.laps | number }}</td>
+      @if (!preview()) {
+      <td tuiTd>{{ row.metres / 1000 | number: '1.0-2' }}</td>
+      }
+    </tr>
+    }
+  </tbody>
+</table>
 } @else {
-<p>Er zijn nog geen resultaten voor deze week.</p>
-} @if (!preview() && (board.page > 1 || board.participants > 50)) {
-<nav aria-label="Klassement doorbladeren">
-  <button
-    tuiButton
-    type="button"
-    size="s"
-    appearance="secondary"
-    [disabled]="board.page === 1"
-    (click)="openPage(board.page - 1)"
-  >
-    Vorige
-  </button>
-  <span>Pagina {{ board.page }}</span>
-  <button
-    tuiButton
-    type="button"
-    size="s"
-    appearance="secondary"
-    [disabled]="board.page * 50 >= board.participants"
-    (click)="openPage(board.page + 1)"
-  >
-    Volgende
-  </button>
-</nav>
+
+<div tuiNotification size="s" appearance="info" role="status">Er zijn nog geen resultaten voor deze week.</div>
+
+} @if (!preview() && (board.page > 1 || board.participants > pageSize)) {
+<tui-table-pagination
+  [items]="pageSizeOptions"
+  [page]="board.page - 1"
+  [size]="pageSize"
+  [total]="board.participants"
+  (paginationChange)="onPagination($event)" />
 } @if (board.updated) {
-<p>
-  <small>Bijgewerkt op {{ board.updated | date: "d MMM, HH:mm" }}</small>
-</p>
-} } @case ("error") {
-<p role="alert">Het weekklassement kon niet worden geladen.</p>
-<button
-  tuiButton
-  type="button"
-  size="s"
-  appearance="secondary"
-  (click)="retry()"
->
-  Opnieuw proberen
-</button>
-} @default {
-<p role="status">Weekklassement ophalen…</p>
-} } }
+<div tuiNotification size="s" appearance="info">Bijgewerkt op {{ board.updated | date: "d MMM, HH:mm" }}</div>
+} } @else {<tui-loader size="s" appearance="primary" />}

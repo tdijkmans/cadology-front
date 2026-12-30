@@ -1,22 +1,11 @@
 import type { Activity, Lap } from './activity';
-import {
-  type Block,
-  type Effort,
-  consecutive,
-  day,
-  detect,
-  metres,
-  valid,
-} from './analysis';
+import { type Block, type Effort, consecutive, day, detect, metres, valid } from './analysis';
 
 export function trainingBlocks(a: Activity, saved?: Block[]) {
   if (
     saved?.at(-1)?.end === a.laps.length - 1 &&
     saved.every(
-      (b, i) =>
-        Number.isInteger(b.end) &&
-        b.end >= b.start &&
-        b.start === (i === 0 ? 0 : saved[i - 1].end + 1),
+      (b, i) => Number.isInteger(b.end) && b.end >= b.start && b.start === (i === 0 ? 0 : saved[i - 1].end + 1),
     )
   )
     return saved;
@@ -78,30 +67,18 @@ export function lapBests(activity: Activity, active: Lap[]): Effort[] {
 }
 
 export function hasTimes(a: Activity) {
-  return (
-    a.laps.length > 0 &&
-    a.lapCount === a.laps.length &&
-    a.laps.every((l) => valid(l.duration))
-  );
+  return a.laps.length > 0 && a.lapCount === a.laps.length && a.laps.every((l) => valid(l.duration));
 }
 export function comparable(a: Activity, rows: Activity[]) {
-  if (!valid(a.trackLength) || !a.location || a.location === 'Onbekende baan')
-    return [];
+  if (!valid(a.trackLength) || !a.location || a.location === 'Onbekende baan') return [];
   return rows
     .filter(
       (r) =>
-        r.location === a.location &&
-        r.trackLength === a.trackLength &&
-        +new Date(r.startTime) < +new Date(a.startTime),
+        r.location === a.location && r.trackLength === a.trackLength && +new Date(r.startTime) < +new Date(a.startTime),
     )
     .sort((a, b) => +new Date(b.startTime) - +new Date(a.startTime));
 }
-export function compareRides(
-  a: Activity,
-  b: Activity,
-  active: Lap[],
-  before: Lap[],
-) {
+export function compareRides(a: Activity, b: Activity, active: Lap[], before: Lap[]) {
   if (!comparable(a, [b]).length || !hasTimes(a) || !hasTimes(b)) return null;
   const stats = (laps: Lap[]) => {
     const values = laps.map((l) => l.duration).filter(valid);
@@ -130,10 +107,7 @@ export function weekOf(a: Activity) {
 }
 
 export function distanceBests(rows: Activity[]) {
-  const weeks = new Map<
-    string,
-    { start: string; distance: number; rides: Activity[] }
-  >();
+  const weeks = new Map<string, { start: string; distance: number; rides: Activity[] }>();
   let longest = 0,
     best = 0;
   for (const a of rows) {
