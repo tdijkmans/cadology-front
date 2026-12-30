@@ -151,7 +151,9 @@ export class TransponderService {
   private persistChips(): void {
     try {
       globalThis.localStorage?.setItem('cad.chips', JSON.stringify(this.chips()));
-    } catch {}
+    } catch {
+      return;
+    }
   }
 
   private persistActive(code: string | null): void {
@@ -161,6 +163,8 @@ export class TransponderService {
       } else {
         globalThis.localStorage?.removeItem('chipCode');
       }
-    } catch {}
+    } catch {
+      return;
+    }
   }
 }
