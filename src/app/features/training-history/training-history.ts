@@ -11,5 +11,5 @@ import { FormsModule } from '@angular/forms';
   templateUrl: './training-history.html',
 })
 export class TrainingHistory {
-  readonly vm = inject(TrainingWorkspace);
+  protected readonly vm = inject(TrainingWorkspace);
 }

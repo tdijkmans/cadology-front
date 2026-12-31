@@ -39,5 +39,5 @@ import { TrainingCharts } from '../training-charts/training-charts';
   templateUrl: './training-detail.html',
 })
 export class TrainingDetail {
-  readonly vm = inject(TrainingWorkspace);
+  protected readonly vm = inject(TrainingWorkspace);
 }

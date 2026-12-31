@@ -6,7 +6,7 @@ import type { Activity, Season } from '../../domain/training/activity';
 type SeasonsResponse = { data: Activity[]; type: Season; meta: { chipCode: string; total: number } };
 type Check = { checkId: number; value: number };
 import { environment } from '../../../environments/environment';
-import { Block, seasonYear, valid } from '../../domain/training/analysis';
+import { type Block, seasonYear, valid } from '../../domain/training/analysis';
 
 type Journal = {
   note: string;

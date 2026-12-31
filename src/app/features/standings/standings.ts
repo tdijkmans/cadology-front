@@ -6,55 +6,20 @@ import { FormsModule } from '@angular/forms';
 
 import { periods, type Period, shift, localDate, isDate } from './standings-period';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
-import { Component, type OnInit, computed, effect, inject, input, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
+import { Component, type OnInit, computed, effect, untracked, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LeaderboardService } from '../../services/leaderboard.service';
+import type { Rink, Rider } from '../../services/leaderboard.service.interface';
+
 import { read, TrainingStore } from '../training/training-store';
 import { clock, num } from '../../domain/training/analysis';
 
-type Rink = {
-  id: number;
-  city: string;
-  track_length_m: number;
-};
 const haarlem: Rink = { id: 2822, city: 'Haarlem', track_length_m: 400 };
 
-type Rider = {
-  rank: number;
-  pos: number;
-  score: number;
-  mine: boolean;
-  member: number | null;
-  chipCode?: string;
-  bookmark?: string;
-  duplicate?: boolean;
-  name: string | null;
-  laps: number;
-  metres: number;
-};
 export function riderName(name: string | null, local?: string) {
   return name?.trim() ? name : local?.trim() || '—';
 }
 
-type Point = {
-  day: string;
-  rank: number;
-};
-type Board = {
-  rows: Rider[];
-  me: Rider | null;
-  targets: Rider[];
-  participants: number;
-  found?: number;
-  scanned?: boolean;
-  coveredFrom?: string | null;
-  updated: string | null;
-  partial: boolean;
-  start: string;
-  end: string;
-  processed: number;
-  pending: number;
-};
 type Group = {
   name: string;
   codes: string[];
@@ -115,41 +80,43 @@ export function gap(metric: Metric, me: number, target: number) {
   templateUrl: './standings.html',
 })
 export class Standings implements OnInit {
-  compact = input(false);
-  private http = inject(HttpClient);
-  store = inject(TrainingStore);
+  readonly compact = input(false);
+  private readonly leaderboard = inject(LeaderboardService);
+  private readonly rinkResource = this.leaderboard.availableRinks(() => !this.compact());
+  private requestedRink?: string;
+  protected readonly store = inject(TrainingStore);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  periods = Object.entries(periods);
-  metrics = Object.entries(metrics);
-  metricName = metrics;
-  otherMetrics = (Object.keys(metrics) as Metric[]).slice(3);
-  otherMetric = computed(() => (this.otherMetrics.includes(this.metric()) ? this.metric() : null));
-  formatMetric = (key: Metric) => metrics[key];
-  groupNames = computed(() => ['Iedereen', 'Vrienden', ...this.groups().map((g) => g.name)]);
-  metric = signal<Metric>('laps');
-  period = signal<Period>('week');
-  date = signal(today());
-  until = signal(today());
-  max = today();
-  page = signal(1);
-  view = signal<'top' | 'around' | 'favorites'>('top');
-  search = signal('');
-  typed = signal('');
+  protected readonly periods = (Object.keys(periods) as Period[]).map((key) => [key, periods[key]] as const);
+  protected readonly metrics = (Object.keys(metrics) as Metric[]).map((key) => [key, metrics[key]] as const);
+  protected readonly metricName = metrics;
+  protected readonly otherMetrics = (Object.keys(metrics) as Metric[]).slice(3);
+  protected readonly otherMetric = computed(() => (this.otherMetrics.includes(this.metric()) ? this.metric() : null));
+  protected readonly formatMetric = (key: Metric) => metrics[key];
+  protected readonly groupNames = computed(() => ['Iedereen', 'Vrienden', ...this.groups().map((g) => g.name)]);
+  protected readonly metric = signal<Metric>('laps');
+  protected readonly period = signal<Period>('week');
+  protected readonly date = signal(today());
+  protected readonly until = signal(today());
+  protected readonly max = today();
+  readonly page = signal(1);
+  protected readonly view = signal<'top' | 'around' | 'favorites'>('top');
+  protected readonly search = signal('');
+  protected readonly typed = signal('');
   queryChanged(value: string) {
     this.typed.set(value);
     if (!value && this.search()) this.find('');
   }
-  favorites = signal(read<{ key: string; name: string }[]>('cad.favorites', []));
-  notice = signal('');
-  shareUrl = signal('');
-  localDate = localDate;
-  next = computed(() => shift(this.period(), this.date(), this.until(), 1, this.max));
-  previous = computed(() => shift(this.period(), this.date(), this.until(), -1, this.max));
-  favoriteLimit = computed(() => (this.store.code() ? 49 : 50));
-  rinks = signal<Rink[]>([haarlem]);
-  rink = signal(haarlem);
-  resolving = signal(false);
+  protected readonly favorites = signal(read<{ key: string; name: string }[]>('cad.favorites', []));
+  protected readonly notice = signal('');
+  readonly shareUrl = signal('');
+  protected readonly localDate = localDate;
+  protected readonly next = computed(() => shift(this.period(), this.date(), this.until(), 1, this.max));
+  protected readonly previous = computed(() => shift(this.period(), this.date(), this.until(), -1, this.max));
+  private readonly favoriteLimit = computed(() => (this.store.code() ? 49 : 50));
+  protected readonly rinks = signal<Rink[]>([haarlem]);
+  protected readonly rink = signal(haarlem);
+  protected readonly resolving = signal(false);
   selectRink(rink: Rink) {
     this.rink.set(rink);
     this.change();
@@ -161,23 +128,7 @@ export class Standings implements OnInit {
     const settings = shared ? params : read<Record<string, string>>('cad.boardPrefs', {});
     const requested = settings['rinkId'];
     this.resolving.set(!!requested && requested !== String(haarlem.id));
-    this.http.get<{ rinks: Rink[] }>(environment.apiUrl + '/rinks', { timeout: 10000 }).subscribe({
-      next: (result) => {
-        const available = Array.isArray(result?.rinks)
-          ? result.rinks.filter((r) => Number.isSafeInteger(r?.id) && r.id > 0 && r.city && r.track_length_m > 0)
-          : [];
-        if (available.length) this.rinks.set(available);
-        const selected = this.rinks().find((r) => String(r.id) === requested);
-        if (this.resolving() || !this.rinks().some((r) => r.id === this.rink().id))
-          this.rink.set(selected ?? this.rinks().find((r) => r.id === haarlem.id) ?? this.rinks()[0]);
-        if (requested && !selected) this.notice.set('Deze baan is niet beschikbaar. Je ziet ' + this.rink().city + '.');
-        this.resolving.set(false);
-      },
-      error: () => {
-        this.notice.set('Banen ophalen mislukt. Je ziet Haarlem.');
-        this.resolving.set(false);
-      },
-    });
+    this.requestedRink = requested;
     const p = settings['period'],
       m = settings['metric'];
     if (typeof p === 'string' && Object.hasOwn(periods, p)) this.period.set(p as Period);
@@ -302,26 +253,25 @@ export class Standings implements OnInit {
     this.notice.set(this.starred(key) ? 'Favoriet toegevoegd.' : 'Favoriet verwijderd.');
     if (this.view() === 'favorites') this.page.set(1);
   }
-  nearest = computed(() => {
+  protected readonly nearest = computed(() => {
     const b = this.board();
     return b?.me ? b.targets.find((r) => r.pos === b.me!.rank - 1) : undefined;
   });
-  goals = computed(() => this.board()?.targets?.filter((r) => r !== this.nearest()) ?? []);
-  reload = signal(0);
-  board = signal<Board | null>(null);
-  message = signal('');
-  group = signal('Iedereen');
-  groups = signal<Group[]>(read<Group[]>('cad.groups', []));
-  chosen = signal<string[]>([]);
-  draft = signal('');
-  editing = signal(false);
-  warning = signal('');
-  points = signal<Point[]>([]);
-  progress = signal(false);
-  progressMessage = signal('');
-  score = score;
-  gap = gap;
-  time = computed(() => {
+  protected readonly goals = computed(() => this.board()?.targets?.filter((r) => r !== this.nearest()) ?? []);
+  protected readonly reload = signal(0);
+
+  protected readonly group = signal('Iedereen');
+  protected readonly groups = signal<Group[]>(read<Group[]>('cad.groups', []));
+  protected readonly chosen = signal<string[]>([]);
+  protected readonly draft = signal('');
+  protected readonly editing = signal(false);
+  protected readonly warning = signal('');
+
+  protected readonly progress = signal(false);
+
+  protected readonly score = score;
+  protected readonly gap = gap;
+  protected readonly time = computed(() => {
     const t = this.board()?.updated;
     return t
       ? new Date(t).toLocaleString('nl-NL', {
@@ -331,13 +281,13 @@ export class Standings implements OnInit {
         })
       : '';
   });
-  members = computed(() => {
+  private readonly members = computed(() => {
     if (this.group() === 'Iedereen') return [];
     const all = this.store.chips().map((c) => c.code);
     const group = this.groups().find((g) => g.name === this.group());
     return [...new Set([this.store.code(), ...(group ? group.codes.filter((code) => all.includes(code)) : all)])];
   });
-  filters = computed(() => ({
+  private readonly filters = computed(() => ({
     rinkId: this.rink().id,
     period: this.period(),
     date: this.date(),
@@ -348,72 +298,62 @@ export class Standings implements OnInit {
     favorites: this.view() === 'favorites' ? this.favorites().map((f) => f.key) : undefined,
     refresh: this.reload(),
   }));
+  private invalidSelection = computed(() => {
+    const data = this.filters();
+    if (!this.validDates()) return 'Kies een geldige periode van maximaal 366 dagen.';
+    if (data.favorites?.length === 0) return 'Nog geen favorieten. Tik op een ster bij een rijder in de top.';
+    if (data.members.length > 50 || (data.favorites?.length ?? 0) > this.favoriteLimit())
+      return 'Selecteer maximaal 50 transponders.';
+    return '';
+  });
+  private boardResource = this.leaderboard.filteredBoard(() =>
+    this.resolving() || this.invalidSelection()
+      ? undefined
+      : { ...this.filters(), page: this.page(), search: this.search(), around: this.view() === 'around' },
+  );
+  protected readonly message = computed(() => {
+    if (this.invalidSelection()) return this.invalidSelection();
+    const error = this.boardResource.error();
+    if (error)
+      return error instanceof HttpErrorResponse && error.status === 503
+        ? 'De synchronisatie voor ' + this.rink().city + ' is nog niet ingesteld.'
+        : 'Laden mislukt. Controleer je selectie en probeer opnieuw.';
+    if (!this.boardResource.hasValue()) return '';
+    const b = this.boardResource.value();
+    if (!Array.isArray(b?.rows)) return 'Onverwacht antwoord van de server.';
+    if (!b.updated && !b.rows.length) return 'Er zijn nog geen trainingen gesynchroniseerd.';
+    if ((this.filters().favorites || this.search() || this.view() === 'around') && b.found === undefined)
+      return 'Deze selectie is nog niet beschikbaar. Probeer het later opnieuw.';
+    return '';
+  });
+  protected readonly board = computed(() =>
+    !this.message() && this.boardResource.hasValue() ? this.boardResource.value() : null,
+  );
+  protected readonly history = this.leaderboard.rankHistory(() =>
+    this.progress() && this.board()?.me ? this.filters() : undefined,
+  );
   constructor() {
-    effect((cleanup) => {
-      const data = this.filters();
-      this.message.set('');
-      this.progress.set(false);
-      this.board.set(null);
-      if (this.resolving()) return;
-      if (!this.validDates()) {
-        this.message.set('Kies een geldige periode van maximaal 366 dagen.');
+    effect(() => {
+      const failure = this.rinkResource.error();
+      if (failure) {
+        this.notice.set('Banen ophalen mislukt. Je ziet Haarlem.');
+        this.resolving.set(false);
         return;
       }
-      if (data.favorites?.length === 0) {
-        this.message.set('Nog geen favorieten. Tik op een ster bij een rijder in de top.');
-        return;
-      }
-      if (data.members.length > 50 || (data.favorites?.length ?? 0) > this.favoriteLimit()) {
-        this.message.set('Selecteer maximaal 50 transponders.');
-        return;
-      }
-      const request = this.http
-        .post<Board>(
-          environment.apiUrl + '/standings',
-          {
-            ...data,
-            page: this.page(),
-            search: this.search(),
-            around: this.view() === 'around',
-          },
-          { timeout: 20000 },
-        )
-        .subscribe({
-          next: (b) => {
-            if (!Array.isArray(b?.rows)) this.message.set('Onverwacht antwoord van de server.');
-            else if (!b.updated && !b.rows.length) this.message.set('Er zijn nog geen trainingen gesynchroniseerd.');
-            else {
-              if ((data.favorites || this.search() || this.view() === 'around') && b.found === undefined) {
-                this.message.set('Deze selectie is nog niet beschikbaar. Probeer het later opnieuw.');
-                return;
-              }
-              this.board.set(b);
-            }
-          },
-          error: (e) =>
-            this.message.set(
-              e.status === 503
-                ? 'De synchronisatie voor ' + this.rink().city + ' is nog niet ingesteld.'
-                : 'Laden mislukt. Controleer je selectie en probeer opnieuw.',
-            ),
-        });
-      cleanup(() => request.unsubscribe());
-    });
-    effect((cleanup) => {
-      const data = this.filters();
-      this.points.set([]);
-      this.progressMessage.set('Verloop ophalen…');
-      if (!this.progress() || !this.board()?.me) return;
-      const request = this.http
-        .post<{ points: Point[] }>(environment.apiUrl + '/standings/progress', data, { timeout: 25000 })
-        .subscribe({
-          next: (r) => {
-            this.points.set(r.points);
-            if (!r.points.length) this.progressMessage.set('Nog geen posities voor deze periode.');
-          },
-          error: () => this.progressMessage.set('Verloop niet beschikbaar.'),
-        });
-      cleanup(() => request.unsubscribe());
+      if (!this.rinkResource.hasValue()) return;
+      const result = this.rinkResource.value();
+      untracked(() => {
+        const requested = this.requestedRink;
+        const available = Array.isArray(result?.rinks)
+          ? result.rinks.filter((r) => Number.isSafeInteger(r?.id) && r.id > 0 && r.city && r.track_length_m > 0)
+          : [];
+        if (available.length) this.rinks.set(available);
+        const selected = this.rinks().find((r) => String(r.id) === requested);
+        if (this.resolving() || !this.rinks().some((r) => r.id === this.rink().id))
+          this.rink.set(selected ?? this.rinks().find((r) => r.id === haarlem.id) ?? this.rinks()[0]);
+        if (requested && !selected) this.notice.set('Deze baan is niet beschikbaar. Je ziet ' + this.rink().city + '.');
+        this.resolving.set(false);
+      });
     });
   }
   name(r: Rider) {

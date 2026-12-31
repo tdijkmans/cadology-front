@@ -67,10 +67,11 @@
 <tui-textfield tuiTextfieldSize="m"
   ><input
     tuiInput
+    #shareField
     aria-label="Openbare link"
     [readOnly]="true"
     [ngModel]="shareUrl()"
-    (focus)="$any($event.target).select()"
+    (focus)="shareField.select()"
 /></tui-textfield>
 } @if (notice()) {
 <p role="status" class="summary">{{ notice() }}</p>
@@ -101,7 +102,7 @@
         size="s"
         [appearance]="(period() === p[0]) ? 'primary' : 'secondary'"
         [attr.aria-pressed]="period() === p[0]"
-        (click)="changePeriod($any(p[0]))">
+        (click)="changePeriod(p[0])">
         {{ p[1] }}
       </button>
       }
@@ -173,7 +174,7 @@
       size="s"
       [appearance]="(metric() === m[0]) ? 'primary' : 'secondary'"
       [attr.aria-pressed]="metric() === m[0]"
-      (click)="metric.set($any(m[0])); change()">
+      (click)="metric.set(m[0]); change()">
       {{ m[1] }}
     </button>
     }
@@ -327,7 +328,7 @@
       }}</span
     >
     }
-    <details (toggle)="progress.set($any($event.target).open)">
+    <details #rankDetails (toggle)="progress.set(rankDetails.open)">
       <summary>Positieverloop en doelen</summary>
       @if (b.partial) {
       <small>Doelen en posities kunnen nog veranderen.</small>
@@ -335,10 +336,13 @@
       <p>Top {{ r.pos }} · {{ gap(metric(), me.score, r.score) }}</p>
       } @if (progress()) {
       <div class="positions" aria-label="Cumulatieve positie per dag">
-        @for (p of points(); track p.day) {
+        @for (p of (history.hasValue() ? history.value().points : []); track p.day) {
         <span>{{ localDate(p.day) }}<b>#{{ p.rank }}</b></span>
         } @empty {
-        <p>{{ progressMessage() }}</p>
+        <p>
+          {{ history.isLoading() ? 'Verloop ophalen…' : history.error() ? 'Verloop niet beschikbaar.' : 'Nog geen
+          posities voor deze periode.' }}
+        </p>
         }
       </div>
       }

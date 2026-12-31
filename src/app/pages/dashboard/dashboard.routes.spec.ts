@@ -13,7 +13,13 @@ describe('Mijn IJstijden routes', () => {
   let harness: RouterTestingHarness;
   const screen = () => harness.routeNativeElement!;
   const board = () => http.expectOne((r) => r.url.endsWith('/standings'));
-  const venues = () => {
+  const render = async () => {
+    // httpResource publishes the flushed HTTP response on its next microtask.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+    harness.detectChanges();
+  };
+  const venues = async () => {
     http
       .expectOne((r) => r.url.endsWith('/rinks'))
       .flush({
@@ -22,7 +28,7 @@ describe('Mijn IJstijden routes', () => {
           { id: 999, city: 'Leiden', track_length_m: 250 },
         ],
       });
-    harness.detectChanges();
+    await render();
   };
   const weekly = {
     rows: [{ rank: 1, pos: 1, score: 42, name: 'Noord', mine: false }],
@@ -66,9 +72,9 @@ describe('Mijn IJstijden routes', () => {
                 })),
         });
     }
-    harness.detectChanges();
+    await render();
     board().flush(weekly);
-    harness.detectChanges();
+    await render();
     const preview = screen().querySelector('tui-bar-chart');
     expect(preview).toBeTruthy();
     expect(screen().textContent).toContain('1,00 km');
@@ -97,9 +103,9 @@ describe('Mijn IJstijden routes', () => {
                 })),
         });
     }
-    harness.detectChanges();
+    await render();
     board().flush(weekly);
-    harness.detectChanges();
+    await render();
     expect(screen().querySelector('.hero h2')?.textContent).toContain('Baan 7');
     expect(screen().querySelectorAll('nav a')).toHaveLength(5);
     expect(screen().querySelector('.spark')).toBeNull();
@@ -122,13 +128,13 @@ describe('Mijn IJstijden routes', () => {
   it('loads the shared rink directly and persists the next choice', async () => {
     await harness.navigateByUrl('/klassement?rinkId=999&period=day', DashboardComponent);
     http.expectNone((r) => r.url.endsWith('/standings'));
-    venues();
+    await venues();
     const req = board();
     expect(req.request.body.rinkId).toBe(999);
     expect(standings().publicParams().rinkId).toBe('999');
     expect(screen().textContent).toContain('Leiden · 250 m');
     screen().querySelector<HTMLButtonElement>('[aria-label="IJsbaan"] button')!.click();
-    harness.detectChanges();
+    await render();
     expect(req.cancelled).toBe(true);
     expect(board().request.body.rinkId).toBe(2822);
     expect(JSON.parse(localStorage.getItem('cad.boardPrefs')!).rinkId).toBe('2822');
@@ -136,7 +142,7 @@ describe('Mijn IJstijden routes', () => {
   it('restores Leiden on a regular visit and shows its scan boundary', async () => {
     localStorage.setItem('cad.boardPrefs', JSON.stringify({ rinkId: '999', period: 'season' }));
     await harness.navigateByUrl('/klassement', DashboardComponent);
-    venues();
+    await venues();
     const req = board();
     expect(req.request.body.rinkId).toBe(999);
     req.flush({
@@ -146,13 +152,13 @@ describe('Mijn IJstijden routes', () => {
       start: '2026-07-01',
       end: '2026-12-19',
     });
-    harness.detectChanges();
+    await render();
     expect(screen().textContent).toContain('Teruggezocht tot 1 okt');
     expect(screen().querySelector('[aria-label="Klassement Leiden"]')).toBeTruthy();
   });
   it('falls back explicitly when a shared rink no longer exists', async () => {
     await harness.navigateByUrl('/klassement?rinkId=123', DashboardComponent);
-    venues();
+    await venues();
     expect(board().request.body.rinkId).toBe(2822);
     expect(screen().textContent).toContain('niet beschikbaar');
   });
@@ -163,7 +169,7 @@ describe('Mijn IJstijden routes', () => {
       '/klassement?rinkId=2822&period=day&date=2025-01-02&metric=distance',
       DashboardComponent,
     );
-    venues();
+    await venues();
     http.match((r) => r.url.includes('/BB-55')).forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));
     const req = board();
     expect(req.request.body).toMatchObject({
@@ -176,7 +182,7 @@ describe('Mijn IJstijden routes', () => {
     const ui = standings();
     ui.show('top', 'Vrienden');
     ui.find('AA-11');
-    harness.detectChanges();
+    await render();
     const search = board();
     expect(search.request.body).toMatchObject({
       members: ['BB-55'],
@@ -190,53 +196,53 @@ describe('Mijn IJstijden routes', () => {
   });
   it('keeps favorites separate and does not request everyone on an empty selection', async () => {
     await harness.navigateByUrl('/klassement', DashboardComponent);
-    venues();
+    await venues();
     const key = 'a'.repeat(32);
     board().flush({
       ...weekly,
       found: 1,
       rows: [{ ...weekly.rows[0], bookmark: key }],
     });
-    harness.detectChanges();
+    await render();
     screen().querySelector<HTMLButtonElement>('.star')!.click();
-    harness.detectChanges();
+    await render();
     expect(localStorage.getItem('cad.chips')).toBeNull();
     const ui = standings();
     ui.show('favorites');
-    harness.detectChanges();
+    await render();
     expect(board().request.body.favorites).toEqual([key]);
     ui.star(key, 'Noord');
-    harness.detectChanges();
+    await render();
     expect(screen().textContent).toContain('Nog geen favorieten');
     http.expectNone((r) => r.url.endsWith('/standings'));
   });
   it('cancels stale requests and resets pages on changing selection', async () => {
     await harness.navigateByUrl('/klassement', DashboardComponent);
-    venues();
+    await venues();
     const old = board();
     const ui = standings();
     ui.page.set(2);
-    harness.detectChanges();
+    await render();
     expect(old.cancelled).toBe(true);
     const page = board();
     ui.find('sneeuw');
-    harness.detectChanges();
+    await render();
     expect(page.cancelled).toBe(true);
     const req = board();
     expect(req.request.body).toMatchObject({ page: 1, search: 'sneeuw' });
     req.flush({ ...weekly, found: 0, rows: [] });
-    harness.detectChanges();
+    await render();
     expect(screen().textContent).toContain('Geen resultaten');
   });
   it('shows the closest better score before distant targets and highlights a tie across pages', async () => {
     localStorage.setItem('chipCode', JSON.stringify('BB-55'));
     await harness.navigateByUrl('/klassement', DashboardComponent);
-    venues();
+    await venues();
     http.match((r) => r.url.includes('/BB-55')).forEach((req) => req.flush({}, { status: 500, statusText: 'Offline' }));
     board().flush(weekly);
     const ui = standings();
     ui.show('around');
-    harness.detectChanges();
+    await render();
     const around = board();
     expect(around.request.body.around).toBe(true);
     const me = { rank: 50, pos: 51, name: 'Jip', mine: true, score: 42 };
@@ -251,7 +257,7 @@ describe('Mijn IJstijden routes', () => {
         { pos: 49, name: 'Sam', score: 43 },
       ],
     });
-    harness.detectChanges();
+    await render();
     expect(screen().querySelector('.stand-me span')?.textContent).toContain('Sam');
     expect(screen().querySelector('.stand-me span')?.textContent).toContain('2 rondes extra');
     expect(screen().querySelector('tr.chosen')?.textContent).toContain('Jip');
@@ -286,20 +292,20 @@ describe('Mijn IJstijden routes', () => {
           data: side === 'previous' ? [] : [ride],
         });
     }
-    harness.detectChanges();
+    await render();
     const target = '.record button[aria-label^="5 × 400 m"]';
     const button = screen().querySelector<HTMLButtonElement>(target);
     expect(button?.textContent).toContain('2:30,000');
     button!.click();
     await harness.fixture.whenStable();
-    harness.detectChanges();
+    await render();
     expect(home.store.selected()).toBe(17);
     expect(home.range()).toEqual([1, 5]);
     expect(home.session().some((e) => e.lapTarget && e.target === 5)).toBe(true);
     home.label = 'Pauze';
     home.first = home.last = 3;
     home.saveBlock();
-    harness.detectChanges();
+    await render();
     expect(home.session().some((e) => e.lapTarget && e.target === 5)).toBe(false);
     expect(home.rolling().every((value) => value === null)).toBe(true);
     await harness.navigateByUrl('/progressie', DashboardComponent);

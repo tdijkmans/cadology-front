@@ -19,13 +19,13 @@ import { localDate } from '../standings/standings-period';
 
 import {
   analyse,
-  Block,
+  type Block,
   clock,
   day,
   effortKey,
-  Effort,
+  type Effort,
   efforts,
-  Label,
+  type Label,
   labels,
   median,
   metres,

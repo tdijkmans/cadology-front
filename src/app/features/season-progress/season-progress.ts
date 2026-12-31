@@ -24,5 +24,5 @@ import { TrainingCharts } from '../training-charts/training-charts';
   templateUrl: './season-progress.html',
 })
 export class SeasonProgress {
-  readonly vm = inject(TrainingWorkspace);
+  protected readonly vm = inject(TrainingWorkspace);
 }
