@@ -37,7 +37,7 @@ export function speed(l: Lap, track: number) {
 
 export const distances = [500, 1000, 1500, 3000, 5000, 10000];
 export const periods = [1800, 3600];
-export interface Effort {
+export type Effort = {
   /** Seconds for timed efforts, laps for lap targets, otherwise metres. */
   target: number;
   timed: boolean;
@@ -48,7 +48,7 @@ export interface Effort {
   start: number;
   end: number;
   activity: Activity;
-}
+};
 export function consecutive(prev: Lap, next: Lap) {
   const dt = (Date.parse(next.startTime) - Date.parse(prev.startTime)) / 1000;
   return next.lapNr === prev.lapNr + 1 && (!Number.isFinite(dt) || Math.abs(dt - prev.duration) < 1);
@@ -123,11 +123,11 @@ export function winners(all: Effort[]) {
 
 export const labels = ['Inrijden', 'Duurblok', 'Interval', 'Versnelling', 'Herstel', 'Pauze', 'Uitrijden'] as const;
 export type Label = (typeof labels)[number];
-export interface Block {
+export type Block = {
   start: number;
   end: number;
   label: Label;
-}
+};
 export function detect(laps: Lap[]): Block[] {
   const pace = median(laps.map((l) => l.duration));
   const blocks: Block[] = [];

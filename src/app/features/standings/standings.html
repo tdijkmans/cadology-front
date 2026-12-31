@@ -1,0 +1,429 @@
+@if (compact()) {
+<section tuiCardLarge tuiAppearance="floating" class="rank-list preview">
+  <div class="row wrap">
+    <h2 tuiTitle>Weekklassement</h2>
+    <span class="rink">Haarlem</span>
+  </div>
+  @if (board(); as b) { @if (b.rows.length) {
+  <table tuiTable aria-label="Meeste rondes deze week in Haarlem">
+    <thead>
+      <tr>
+        <th tuiTh scope="col">Plek</th>
+        <th tuiTh scope="col">Rijder</th>
+        <th tuiTh scope="col">Rondes</th>
+      </tr>
+    </thead>
+    <tbody tuiTbody>
+      @for (r of b.rows.slice(0, 5); track r.pos) {
+      <tr [class.chosen]="r.mine">
+        <td tuiTd>
+          <span class="rank-number" [class.podium]="r.rank <= 3">{{ r.rank }}</span>
+        </td>
+        <td tuiTd>
+          <bdi>{{ name(r) }}</bdi>
+          @if (r.mine) { · Jij }
+        </td>
+        <td tuiTd>{{ score("laps", r.score) }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  @if (b.me; as me) { @if (me.pos > 5) {
+  <p class="mine">Jouw plek · #{{ me.rank }} · {{ score("laps", me.score) }} rondes</p>
+  } } } @else {
+  <p>Deze week zijn er nog geen resultaten.</p>
+  }
+  <small>MYLAPS Speedhive · {{ time() }}</small>
+  @if (b.partial) {
+  <small role="status">Voorlopige stand @if (b.pending) { · Nog {{ b.pending }} te verwerken } </small>
+  } } @else {
+  <p role="status">{{ message() || "Klassement ophalen…" }}</p>
+  @if (message()) {
+  <button tuiButton size="s" appearance="secondary" class="link" (click)="reload.set(reload() + 1)">
+    Opnieuw proberen
+  </button>
+  } }
+  <a tuiLink class="more" routerLink="/klassement" [queryParams]="publicParams()">Volledig klassement →</a>
+</section>
+} @else {
+<div class="stand-title row wrap">
+  <h1 tuiTitle>Klassement</h1>
+  <div class="row">
+    <button tuiButton size="s" appearance="secondary" class="link" (click)="reload.set(reload() + 1)">
+      ↻ Vernieuwen
+    </button>
+    <button
+      tuiButton
+      size="s"
+      appearance="secondary"
+      class="link"
+      [disabled]="resolving() || !validDates()"
+      (click)="share()">
+      Link delen
+    </button>
+  </div>
+</div>
+@if (shareUrl()) {
+<tui-textfield tuiTextfieldSize="m"
+  ><input
+    tuiInput
+    #shareField
+    aria-label="Openbare link"
+    [readOnly]="true"
+    [ngModel]="shareUrl()"
+    (focus)="shareField.select()"
+/></tui-textfield>
+} @if (notice()) {
+<p role="status" class="summary">{{ notice() }}</p>
+}
+<section tuiCardLarge tuiAppearance="floating" class="stand-panel rank-list">
+  <div class="row wrap">
+    @if (resolving()) {
+    <span role="status">IJsbaan ophalen…</span>
+    } @else {
+    <div class="stand-tabs" role="group" aria-label="IJsbaan">
+      @for (venue of rinks(); track venue.id) {
+      <button
+        tuiButton
+        size="s"
+        [appearance]="(rink().id === venue.id) ? 'primary' : 'secondary'"
+        type="button"
+        [attr.aria-pressed]="rink().id === venue.id"
+        (click)="selectRink(venue)">
+        {{ venue.city }} · {{ venue.track_length_m }} m
+      </button>
+      }
+    </div>
+    }
+    <div class="stand-tabs" aria-label="Periode">
+      @for (p of periods; track p[0]) {
+      <button
+        tuiButton
+        size="s"
+        [appearance]="(period() === p[0]) ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="period() === p[0]"
+        (click)="changePeriod(p[0])">
+        {{ p[1] }}
+      </button>
+      }
+    </div>
+  </div>
+  <div class="row date-step">
+    <button
+      tuiButton
+      size="s"
+      appearance="secondary"
+      aria-label="Vorige periode"
+      [disabled]="!previous()"
+      (click)="step(previous())">
+      ‹
+    </button>
+    @if (period() === "custom") {
+    <div class="row custom-range">
+      <label
+        >Vanaf<tui-textfield tuiTextfieldSize="m"
+          ><input
+            tuiInput
+            type="date"
+            min="2000-01-01"
+            [max]="max"
+            [ngModel]="date()"
+            (ngModelChange)="date.set($event); change()" /></tui-textfield
+      ></label>
+      <label
+        >Tot en met<tui-textfield tuiTextfieldSize="m"
+          ><input
+            tuiInput
+            type="date"
+            [min]="date()"
+            [max]="max"
+            [ngModel]="until()"
+            (ngModelChange)="until.set($event); change()" /></tui-textfield
+      ></label>
+    </div>
+    } @else {
+    <label class="stand-date">
+      @if (board(); as b) { {{ localDate(b.start) }} @if (b.end !== b.start) { – {{ localDate(b.end) }} } } @else { {{
+      localDate(date()) || "Kies datum" }} }
+      <tui-textfield tuiTextfieldSize="m"
+        ><input
+          tuiInput
+          aria-label="Datum in periode"
+          type="date"
+          min="2000-01-01"
+          [max]="max"
+          [ngModel]="date()"
+          (ngModelChange)="date.set($event); change()"
+      /></tui-textfield>
+    </label>
+    }
+    <button
+      tuiButton
+      size="s"
+      appearance="secondary"
+      aria-label="Volgende periode"
+      [disabled]="!next()"
+      (click)="step(next())">
+      ›
+    </button>
+  </div>
+  <div class="stand-tabs metrics-tabs">
+    @for (m of metrics.slice(0, 3); track m[0]) {
+    <button
+      tuiButton
+      size="s"
+      [appearance]="(metric() === m[0]) ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="metric() === m[0]"
+      (click)="metric.set(m[0]); change()">
+      {{ m[1] }}
+    </button>
+    }
+    <tui-textfield tuiTextfieldSize="m" [stringify]="formatMetric"
+      ><select
+        tuiSelect
+        aria-label="Meer prestaties"
+        placeholder="Meer prestaties"
+        [items]="otherMetrics"
+        [ngModel]="otherMetric()"
+        (ngModelChange)="metric.set($event); change()"></select
+    ></tui-textfield>
+  </div>
+  <div class="row wrap stand-options">
+    <div class="stand-tabs">
+      <button
+        tuiButton
+        size="s"
+        [appearance]="(view() === 'top' && group() === 'Iedereen') ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="view() === 'top' && group() === 'Iedereen'"
+        (click)="show('top')">
+        Top
+      </button>
+      @if (store.code()) {
+      <button
+        tuiButton
+        size="s"
+        [appearance]="(view() === 'around') ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="view() === 'around'"
+        (click)="show('around')">
+        Rondom mij
+      </button>
+      }
+      <button
+        tuiButton
+        size="s"
+        [appearance]="(view() === 'favorites') ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="view() === 'favorites'"
+        (click)="show('favorites')">
+        Favorieten
+      </button>
+    </div>
+    <form class="stand-search" (submit)="$event.preventDefault(); find(typed())">
+      <tui-textfield tuiTextfieldSize="m"
+        ><input
+          tuiInput
+          type="search"
+          name="boardSearch"
+          maxlength="100"
+          aria-label="Zoek op bordnaam of volledige code"
+          placeholder="Bordnaam of code"
+          [ngModel]="typed()"
+          (ngModelChange)="queryChanged($event)"
+      /></tui-textfield>
+      <button tuiButton size="s" appearance="secondary" class="link">Zoek</button>
+    </form>
+  </div>
+  @if (search()) {
+  <button tuiButton size="s" appearance="secondary" class="link" (click)="find('')">
+    Wis zoekopdracht “{{ search() }}” ×
+  </button>
+  } @if (view() === "favorites") {
+  <details>
+    <summary>Favorieten beheren ({{ favorites().length }})</summary>
+    <small
+      >Alleen op dit apparaat. Maximaal 50 transponders{{ store.code() ? ", inclusief jezelf" : "" }}. De lijst
+      hieronder toont de naam bij het opslaan.</small
+    >
+    @for (f of favorites(); track f.key) {
+    <button tuiButton size="s" appearance="secondary" class="link" (click)="star(f.key, f.name)">
+      Verwijder {{ f.name }} · {{ f.key.slice(0, 6) }}
+    </button>
+    }
+  </details>
+  } @if (store.code()) {
+  <details class="stand-groups">
+    <summary>{{ group() === "Iedereen" ? "Groepen" : group() }} · maximaal 50 inclusief jezelf</summary>
+    <label
+      >Deelnemers<tui-textfield tuiTextfieldSize="m"
+        ><select
+          tuiSelect
+          aria-label="Deelnemers"
+          [items]="groupNames()"
+          [ngModel]="group()"
+          (ngModelChange)="show('top', $event)"></select></tui-textfield
+    ></label>
+    <div class="row wrap">
+      <button tuiButton size="s" appearance="secondary" class="link" (click)="editing.set(!editing())">
+        {{ editing() ? "Sluiten" : "+ Eigen groep" }}
+      </button>
+      @if (group() !== "Iedereen" && group() !== "Vrienden") {
+      <button tuiButton size="s" appearance="secondary" class="link danger" (click)="saveGroup(true)">
+        Groep verwijderen
+      </button>
+      }
+    </div>
+    @if (group() === "Vrienden") {
+    <small>Jij en alle transponders die je in Profiel hebt opgeslagen.</small>
+    } @if (editing()) {
+    <small
+      >Je doet zelf altijd mee. Voeg andere transponders toe via Profiel. Dezelfde groepsnaam overschrijft een eerdere
+      selectie.</small
+    >
+    <tui-textfield tuiTextfieldSize="m"
+      ><input
+        tuiInput
+        maxlength="30"
+        aria-label="Groepsnaam"
+        placeholder="Groepsnaam"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+    /></tui-textfield>
+    @for (c of store.chips(); track c.code) { @if (c.code !== store.code()) {
+    <button
+      tuiButton
+      size="s"
+      [appearance]="(chosen().includes(c.code)) ? 'primary' : 'secondary'"
+      class="pick"
+      [class.chosen]="chosen().includes(c.code)"
+      [attr.aria-pressed]="chosen().includes(c.code)"
+      (click)="toggle(c.code)">
+      {{ chosen().includes(c.code) ? "✓ " : "" }}{{ c.name || c.code }}
+    </button>
+    } }
+    <button tuiButton size="s" appearance="primary" class="primary wide" (click)="saveGroup()">Groep bewaren</button>
+    @if (warning()) {
+    <p tuiNotification appearance="warning" role="alert">{{ warning() }}</p>
+    } }
+  </details>
+  } @if (board(); as b) {
+  <div class="stand-source">
+    <small>MYLAPS Speedhive · {{ time() }} · {{ b.processed }} trainingen</small>
+    @if (b.partial) {
+    <small role="status"
+      ><strong>Voorlopige stand.</strong>
+      @if (b.scanned === false) { Deze periode is nog niet volledig opgehaald. @if ( b.coveredFrom && b.coveredFrom >
+      b.start && b.coveredFrom <= b.end ) { Teruggezocht tot {{ localDate(b.coveredFrom) }}. } } @if (b.pending) { Nog
+      {{ b.pending }} niet verwerkt. } @if (b.scanned !== false && !b.pending) { De stand kan verouderd zijn. }
+    </small>
+    }
+  </div>
+  @if (b.me; as me) {
+  <div class="stand-me">
+    <strong
+      >Jij · #{{ me.rank }} van {{ b.participants }} · {{ score(metric(), me.score) }} {{ ["laps", "days",
+      "activities"].includes(metric()) ? metricName[metric()].toLowerCase() : "" }}</strong
+    >
+    @if (nearest(); as r) {
+    <span
+      >{{ b.partial ? "Voorlopig · " : "" }}Voorbij <bdi>{{ name(r) }}</bdi> · {{ gap(metric(), me.score, r.score)
+      }}</span
+    >
+    }
+    <details #rankDetails (toggle)="progress.set(rankDetails.open)">
+      <summary>Positieverloop en doelen</summary>
+      @if (b.partial) {
+      <small>Doelen en posities kunnen nog veranderen.</small>
+      } @for (r of goals(); track r.pos) {
+      <p>Top {{ r.pos }} · {{ gap(metric(), me.score, r.score) }}</p>
+      } @if (progress()) {
+      <div class="positions" aria-label="Cumulatieve positie per dag">
+        @for (p of (history.hasValue() ? history.value().points : []); track p.day) {
+        <span>{{ localDate(p.day) }}<b>#{{ p.rank }}</b></span>
+        } @empty {
+        <p>
+          {{ history.isLoading() ? 'Verloop ophalen…' : history.error() ? 'Verloop niet beschikbaar.' : 'Nog geen
+          posities voor deze periode.' }}
+        </p>
+        }
+      </div>
+      }
+    </details>
+  </div>
+  } @else if (store.code()) {
+  <small>Geen eigen resultaat. Je ziet de ranglijst van deze selectie.</small>
+  } @if (search()) {
+  <small>{{ b.found }} resultaten binnen {{ b.participants }} deelnemers</small>
+  } @if (b.rows.length) {
+  <table tuiTable [attr.aria-label]="'Klassement ' + rink().city">
+    <thead>
+      <tr>
+        <th tuiTh scope="col">Plek</th>
+        <th tuiTh scope="col">Rijder</th>
+        <th tuiTh scope="col">{{ metricName[metric()] }}</th>
+        <th tuiTh scope="col" aria-label="Favoriet">☆</th>
+      </tr>
+    </thead>
+    <tbody tuiTbody>
+      @for (r of b.rows; track r.pos) {
+      <tr [class.chosen]="r.mine">
+        <td tuiTd>
+          <span class="rank-number" [class.podium]="r.rank <= 3">{{ r.rank }}</span>
+        </td>
+        <td tuiTd>
+          <bdi>{{ name(r) }}</bdi>
+          @if (r.mine) {
+          <strong> · Jij</strong>
+          } @if (r.duplicate && r.bookmark) {
+          <small>· {{ r.bookmark.slice(0, 6) }}</small>
+          }
+        </td>
+        <td tuiTd>{{ score(metric(), r.score) }}{{ metric() === "fastest" && r.score < 60000 ? " s" : "" }}</td>
+        <td tuiTd>
+          @if (r.bookmark && !r.mine) {
+          <button
+            tuiButton
+            size="s"
+            [appearance]="(starred(r.bookmark)) ? 'primary' : 'secondary'"
+            class="star"
+            [attr.aria-label]="
+                        'Favoriet ' +
+                        name(r) +
+                        (r.duplicate ? ' ' + r.bookmark.slice(0, 6) : '')
+                      "
+            [attr.aria-pressed]="starred(r.bookmark)"
+            (click)="star(r.bookmark, name(r))">
+            {{ starred(r.bookmark) ? "★" : "☆" }}
+          </button>
+          }
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  } @else {
+  <p>Geen resultaten in deze selectie.</p>
+  } @if ((b.found ?? b.participants) > 50 && (view() !== "around" || !b.me)) {
+  <div class="row">
+    <button tuiButton size="s" appearance="secondary" class="link" [disabled]="page() === 1" (click)="move(page() - 1)">
+      ← Vorige
+    </button>
+    <span>{{ page() }}</span>
+    <button
+      tuiButton
+      size="s"
+      appearance="secondary"
+      class="link"
+      [disabled]="page() * 50 >= (b.found ?? b.participants)"
+      (click)="move(page() + 1)">
+      Volgende →
+    </button>
+  </div>
+  }
+  <small
+    >{{ b.participants }} deelnemers · Eén plek per transponder. Gelijke prestaties delen een plek. We tonen de bordnaam
+    of de volledige code.</small
+  >
+  } @else {
+  <p role="status">{{ message() || "Klassement ophalen…" }}</p>
+  }
+</section>
+}

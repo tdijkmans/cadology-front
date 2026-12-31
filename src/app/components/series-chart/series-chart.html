@@ -1,0 +1,33 @@
+@if (hasData()) {
+<tui-axes
+  [axisXLabels]="xLabels()"
+  [axisYLabels]="yLabels()"
+  [axisYName]="unit()"
+  [verticalLines]="2"
+  [horizontalLines]="3">
+  @for (line of series(); track $index) {
+  <tui-line-chart
+    [value]="line.points"
+    [x]="scale().left"
+    [y]="scale().bottom"
+    [width]="chartWidth()"
+    [height]="scale().top-scale().bottom"
+    [dots]="line.points.length < 2"
+    [smoothingFactor]="0"
+    [style.color]="'var(--tui-chart-categorical-0'+line.color+')'" />
+  } @if(selection(); as range) {
+  <div class="surface" aria-hidden="true" (pointerdown)="select($event)" (pointermove)="select($event)">
+    <i
+      class="selected-range"
+      [style.left.%]="100*(range[0]-scale().left)/chartWidth()"
+      [style.width.%]="100*(range[1]-range[0])/chartWidth()"></i>
+  </div>
+  }
+</tui-axes>
+<div class="legend">
+  @for(line of legend(); track line.name) {
+  <span><i [style.background]="'var(--tui-chart-categorical-0'+line.color+')'"></i>{{line.name}}</span> }
+</div>
+} @else {
+<p>Geen meetwaarden voor deze grafiek.</p>
+}

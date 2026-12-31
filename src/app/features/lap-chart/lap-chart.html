@@ -1,0 +1,78 @@
+<div [class.enlarged]="large()">
+  <h2 tuiTitle>Ronde voor ronde</h2>
+  <div class="row">
+    @for(m of ['Tijd','Snelheid']; track m) {<button
+      tuiButton
+      size="s"
+      [appearance]="mode()===m?'primary':'secondary'"
+      [attr.aria-pressed]="mode()===m"
+      (click)="mode.set(m)">
+      {{m}}</button
+    >}
+    <button
+      tuiButton
+      size="s"
+      [appearance]="(rolling()) ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="rolling()"
+      (click)="rolling.set(!rolling())">
+      Gemiddelde over 5 rondes
+    </button>
+    <button
+      tuiButton
+      size="s"
+      [appearance]="(large()) ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="large()"
+      (click)="large.set(!large())">
+      {{large()?'Verkleinen':'Vergroten'}}
+    </button>
+  </div>
+  @if(plot(); as g) {
+  <cad-series-chart
+    [series]="series()"
+    [bounds]="g.bounds"
+    [selection]="range()"
+    (selected)="cursor.set($event)"
+    [unit]="g.unit"
+    [xLabel]="lapLabel" />
+  <label
+    >Ronde {{lap()?.lapNr}} · {{block()}}
+    <input
+      tuiSlider
+      type="range"
+      min="0"
+      [max]="activity().laps.length-1"
+      [ngModel]="cursor()"
+      (ngModelChange)="cursor.set($event)"
+      aria-label="Selecteer ronde"
+      [attr.aria-valuetext]="'Ronde '+lap()?.lapNr"
+  /></label>
+  <p aria-live="polite">
+    {{num(lap().duration,3)}} s · {{num(velocity(),2)}} km/u @if (rolling()) { · Laatste 5: {{num(g.smooth[cursor()] ??
+    0/0,2)}} {{g.unit}} }
+  </p>
+  <p>
+    Selectie {{activity().laps[range()[0]].lapNr}}–{{activity().laps[range()[1]].lapNr}} · {{g.count}} actieve rondes ·
+    gemiddeld {{num(g.mean,2)}} {{g.unit}}
+  </p>
+  <div class="row">
+    <button tuiButton size="s" appearance="secondary" [disabled]="!cursor()" (click)="cursor.set(cursor()-1)">
+      Vorige ronde
+    </button>
+    <button
+      tuiButton
+      size="s"
+      appearance="secondary"
+      [disabled]="cursor()>=activity().laps.length-1"
+      (click)="cursor.set(cursor()+1)">
+      Volgende ronde
+    </button>
+    @if(g.fastest>=0){<button tuiButton size="s" appearance="secondary" (click)="cursor.set(g.fastest)">
+      Snelste actieve ronde · {{activity().laps[g.fastest].lapNr}}</button
+    >} @if(g.clipped || full()){<button tuiButton size="s" appearance="secondary" (click)="full.set(!full())">
+      {{full()?'Inzoomen op tempo':'Volledige schaal · '+g.clipped+' uitschieters'}}</button
+    >}
+  </div>
+  } @else {
+  <p>Geen geldige meetwaarden voor deze grafiek.</p>
+  }
+</div>

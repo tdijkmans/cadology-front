@@ -1,0 +1,52 @@
+<section tuiCardLarge tuiAppearance="floating" class="season-goal">
+  <div class="row wrap">
+    <h2 tuiTitle>Seizoensdoel</h2>
+    <small>{{ year() }} / {{ year() + 1 }} · alle banen</small>
+  </div>
+  @if (progress(); as g) {
+  <div class="row wrap">
+    <strong>{{ km(distance()) }} van {{ km(goal() * 1000) }} km</strong><b>{{ g.percent }}%</b>
+  </div>
+  <progress tuiProgressBar aria-label="Seizoensdoel" max="100" [value]="g.percent"></progress>
+  <p>
+    @if (g.extra) { Doel gehaald · {{ km(g.extra) }} km extra } @else if (!g.remaining) { Doel gehaald } @else { @if
+    (g.milestone) { {{ g.milestone }}% gehaald · } Nog {{ km(g.remaining) }} km }
+  </p>
+  } @else {
+  <p>{{ km(distance()) }} km gereden dit seizoen.</p>
+  } @if (incomplete()) {
+  <small>Voorlopig totaal van de geladen trainingen met bekende afstand.</small>
+  } @if (!blocked()) { @if (editing()) {
+  <form (submit)="save($event, draft())">
+    <label
+      >Afstandsdoel in km<tui-textfield tuiTextfieldSize="m"
+        ><input
+          tuiInputNumber
+          name="goal"
+          [min]="0.001"
+          [step]="0.001"
+          [ngModel]="draft()"
+          (ngModelChange)="draft.set($event)" /></tui-textfield
+    ></label>
+    <div class="row wrap">
+      <button tuiButton size="s" appearance="primary" class="primary">Bewaren</button>
+      <button tuiButton size="s" appearance="secondary" type="button" class="link" (click)="editing.set(false)">
+        Annuleren
+      </button>
+    </div>
+  </form>
+  } @else {
+  <div class="row wrap">
+    <button tuiButton size="s" appearance="secondary" class="link" (click)="startEditing()">
+      {{ goal() ? 'Doel aanpassen' : 'Afstandsdoel instellen' }}
+    </button>
+    @if (goal()) {
+    <button tuiButton size="s" appearance="secondary" class="danger" (click)="write(0)">Doel wissen</button>
+    }
+  </div>
+  }
+  <small>Alleen op dit apparaat, per transponder en seizoen.</small>
+  } @if (error()) {
+  <p tuiNotification appearance="warning" role="alert">{{ error() }}</p>
+  }
+</section>

@@ -1,91 +1,185 @@
 :root,
 [tuiTheme='light'] {
-  // /* Tekst */
-  // --tui-text-primary: #163247;
-  // --tui-text-secondary: #527084;
-  // --tui-text-tertiary: #7892a3;
-  // --tui-text-action: #1679a8;
-  // --tui-text-positive: #16856b;
-  // --tui-text-negative: #c34d5a;
-  // --tui-text-warning: #a56b13;
-  // --tui-text-info: #2876a3;
-
-  // /* Achtergronden */
-  // --tui-background-base: #f5fbff;
-  // --tui-background-neutral-1: #eaf5fb;
-  // --tui-background-neutral-1-hover: #dfedf6;
-  // --tui-background-neutral-1-pressed: #d2e6f1;
-  // --tui-background-neutral-2: #dcecf5;
-  // --tui-background-neutral-2-hover: #cfe3ef;
-  // --tui-background-neutral-2-pressed: #bfd9e8;
-  // --tui-background-elevation-1: #ffffff;
-  // --tui-background-elevation-2: #ffffff;
-  // --tui-background-elevation-3: #f8fcff;
-
-  // /* Accentkleuren */
-  // --tui-background-accent-1: #258bb8;
-  // --tui-background-accent-1-hover: #197aa8;
-  // --tui-background-accent-1-pressed: #146b95;
-  // --tui-background-accent-2: #72c8e8;
-  // --tui-background-accent-2-hover: #58b9de;
-  // --tui-background-accent-2-pressed: #3fa8d0;
-  // --tui-background-accent-opposite: #163247;
-  // --tui-background-accent-opposite-hover: #24485f;
-  // --tui-background-accent-opposite-pressed: #0e2637;
-
-  // /* Tekst op accentvlakken */
-  // --tui-text-primary-on-accent-1: #ffffff;
-  // --tui-text-primary-on-accent-2: #123247;
-
-  // /* Statuskleuren */
-  // --tui-status-positive: #16856b;
-  // --tui-status-negative: #c34d5a;
-  // --tui-status-warning: #a56b13;
-  // --tui-status-info: #2876a3;
-
-  // /* Overige UI-kleuren */
-  // --tui-border-normal: #c9deea;
-  // --tui-border-hover: #9fc4d7;
-  // --tui-border-focus: #258bb8;
-  // --tui-service-backdrop: rgb(22 50 71 / 35%);
-  // --tui-service-selection-background: #b9e7f7;
-  // --tui-service-autofill-background: #e8f7ff;
+  --tui-background-base-alt: #edf6fb;
+  --tui-background-accent-1: #076790;
+  --tui-background-accent-1-hover: #055575;
+  --tui-background-accent-1-pressed: #074660;
+  --tui-text-primary-on-accent-1: #fff;
+  --tui-text-primary: #17364b;
+  --tui-text-secondary: #466476;
+  --tui-text-action: #05648c;
+  --tui-border-focus: #076790;
+  --tui-chart-categorical-00: #0876a4;
+  --tui-chart-categorical-01: #35735e;
+  --tui-chart-categorical-02: #80519a;
+  --tui-chart-categorical-03: #ac5429;
 }
 
 body {
   margin: 0;
   background: var(--tui-background-base-alt);
 }
-
 main {
-  max-inline-size: 46rem;
+  max-inline-size: 70rem;
   margin-inline: auto;
-  padding: clamp(1rem, 4vw, 3rem);
+  padding: clamp(0.75rem, 3vw, 2rem);
+  color: var(--tui-text-primary);
 }
-
-main > section {
-  margin-block: 1.5rem;
-  padding: clamp(1rem, 3vw, 2rem);
+nav,
+.row,
+.pair,
+.stand-tabs,
+.toggle,
+.stand-search,
+.positions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.main-nav {
+  gap: 0.75rem 1.5rem;
+  padding-block: 0.5rem 1.5rem;
+}
+.main-nav [aria-current='page'] {
+  font-weight: bold;
+}
+main section,
+main form {
+  margin-block: 1rem;
+}
+main section {
+  min-inline-size: 0;
+}
+main [tuiCardLarge] {
+  gap: 0.875rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+main > section:not([tuiCardLarge]) {
+  padding: 1rem;
   background: var(--tui-background-base);
   border-radius: var(--tui-radius-l);
 }
-
-nav {
+main label,
+main form {
+  display: grid;
+  gap: 0.375rem;
+}
+main form {
+  align-content: start;
+  max-inline-size: 38rem;
+  gap: 0.75rem;
+}
+main label,
+main tui-textfield {
+  min-inline-size: 0;
+}
+main table {
+  inline-size: 100%;
+}
+main small {
+  color: var(--tui-text-secondary);
+}
+main details > summary {
+  cursor: pointer;
+  color: var(--tui-text-action);
+}
+.table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+}
+.metrics,
+.compare,
+.herorow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 1rem;
+}
+.metrics > div,
+.compare > div,
+.herorow > div,
+.check,
+.stand-me,
+.stand-source,
+.device {
+  display: grid;
+  gap: 0.375rem;
+}
+.metrics {
+  padding: 1rem;
+  background: var(--tui-background-base);
+  border-radius: var(--tui-radius-l);
+}
+.distance {
+  font: var(--tui-font-heading-3);
+}
+.record {
+  display: grid;
+  grid-template-columns: minmax(4rem, 1fr) repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  align-items: center;
+}
+.listrow[tuiButton],
+.recent {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  max-inline-size: 46rem;
-  margin-inline: auto;
-  padding: 0.75rem clamp(1rem, 4vw, 3rem) 0;
-  flex-wrap: wrap;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  block-size: auto;
+  white-space: normal;
+  text-align: start;
 }
-
-nav a {
-  padding: 0.45rem 0.65rem;
-  border-radius: var(--tui-radius-s);
+.listrow small,
+.recent small,
+.stand-source small {
+  display: block;
 }
-
-nav a.active {
+.scroll,
+.device,
+.check {
+  margin-block: 0.5rem;
+}
+.scroll {
+  display: grid;
+  gap: 0.375rem;
+}
+tr.chosen td {
   background: var(--tui-background-neutral-1);
+}
+.distance-bars {
+  display: flex;
+  block-size: 6rem;
+}
+@media (min-width: 55rem) {
+  .dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 1.5rem;
+  }
+  .analysis {
+    grid-column: 1 / -1;
+  }
+}
+.strip {
+  display: flex;
+  gap: 2px;
+  block-size: 0.5rem;
+}
+.strip span {
+  background: var(--tui-chart-categorical-00);
+}
+.strip [data-kind='Pauze'],
+.strip [data-kind='Herstel'] {
+  background: var(--tui-chart-categorical-01);
+}
+.strip [data-kind='Interval'],
+.strip [data-kind='Versnelling'] {
+  background: var(--tui-chart-categorical-03);
+}
+.strip [data-kind='Inrijden'],
+.strip [data-kind='Uitrijden'] {
+  background: var(--tui-chart-categorical-02);
 }

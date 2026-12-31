@@ -1,3 +1,4 @@
+import { read } from '../../features/training/training-store';
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TuiLink, TuiTitle } from '@taiga-ui/core';
@@ -8,4 +9,6 @@ import { TransponderManagerFeature } from '../../features/transponder-manager/tr
   imports: [RouterLink, TuiLink, TuiTitle, TransponderManagerFeature],
   templateUrl: './profile.component.html',
 })
-export class ProfileComponent {}
+export class ProfileComponent {
+  readonly legacyNotes = read<string[]>('notes', []);
+}

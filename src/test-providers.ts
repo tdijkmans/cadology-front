@@ -18,11 +18,14 @@ if (!globalThis.ResizeObserver) {
   );
 }
 
+import { iceTheme } from './app/ice-theme';
+
 export default [
   provideRouter([]),
   provideHttpClient(),
   provideHttpClientTesting(),
   provideNoopAnimations(),
   provideTaiga(),
+  iceTheme,
   { provide: LOCALE_ID, useValue: 'nl' },
 ];

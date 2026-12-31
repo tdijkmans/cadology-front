@@ -1,10 +1,10 @@
 import type { Activity, Lap } from './activity';
 
-interface Bin {
+type Bin = {
   bin: number;
   count: number;
   normalizedCount: number;
-}
+};
 
 /** Bins are in seconds. normalizedCount is a percentage of all input laps. */
 export function getBinnedData(data: number[], binStart = 24, binEnd = 60, binWidth = 1): Bin[] {

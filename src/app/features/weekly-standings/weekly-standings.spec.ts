@@ -7,7 +7,6 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TuiTablePagination } from '@taiga-ui/addon-table';
 import { routes } from '../../app.routes';
-import { WeeklyStandingsFeature } from './weekly-standings';
 
 registerLocaleData(localeNl);
 
@@ -64,18 +63,17 @@ describe('public Haarlem standings', () => {
     expect(page().textContent).toContain('❄️ IJs');
     expect(page().textContent).toContain('AB-1234-1');
     expect(page().querySelector('tbody tr:nth-child(2) td')?.textContent?.trim()).toBe('1');
-    expect(page().querySelector('a')?.getAttribute('href')).toBe('/weekklassement');
+    expect(page().querySelector('a[href="/weekklassement"]')?.getAttribute('href')).toBe('/weekklassement');
   });
 
-  it('loads the full ranking from the old URL and fetches the next page', async () => {
-    await harness.navigateByUrl('/klassement');
+  it('loads the full ranking from the weekly URL and fetches the next page', async () => {
+    await harness.navigateByUrl('/weekklassement');
     request().flush(board);
     await detect();
     expect(page().querySelectorAll('tbody tr')).toHaveLength(6);
     const pagination = harness.routeDebugElement?.query(By.directive(TuiTablePagination));
     expect(pagination).toBeTruthy();
-    const feature = harness.routeDebugElement?.query(By.directive(WeeklyStandingsFeature))?.componentInstance;
-    (feature as any).onPagination({ page: 1, size: 50 });
+    pagination!.componentInstance.paginationChange.emit({ page: 1, size: 50 });
     harness.detectChanges();
     request(2).flush({
       ...board,
@@ -91,8 +89,7 @@ describe('public Haarlem standings', () => {
     request().flush({}, { status: 503, statusText: 'Unavailable' });
     await detect();
     expect(page().querySelector('[role=alert]')).toBeTruthy();
-    const feature = harness.routeDebugElement?.query(By.directive(WeeklyStandingsFeature))?.componentInstance;
-    (feature as any).retry();
+    page().querySelector<HTMLButtonElement>('button')!.click();
     harness.detectChanges();
     request().flush({ ...board, participants: 0, rows: [], partial: false });
     await detect();

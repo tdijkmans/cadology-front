@@ -1,12 +1,12 @@
-export interface Lap {
+export type Lap = {
   lapNr: number;
   duration: number; // seconds
   speed: number; // km/h
   startTime: string;
-}
+};
 
 export type Season = 'previousSeasonActivities' | 'currentSeasonActivities';
-export interface Activity {
+export type Activity = {
   activityId: number;
   location: string;
   startTime: Date;
@@ -21,4 +21,4 @@ export interface Activity {
   medianTime: number;
   laps: Lap[];
   season: Season;
-}
+};

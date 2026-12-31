@@ -4,4 +4,12 @@
     <h1 tuiTitle id="profile-heading">Profiel</h1>
     <cad-transponder-manager />
   </section>
+  @if (legacyNotes.length) {
+    <section>
+      <h2 tuiTitle>Eerdere losse notities</h2>
+      @for (note of legacyNotes; track $index) {
+        <p>{{ note }}</p>
+      }
+    </section>
+  }
 </main>

@@ -7,6 +7,7 @@ import { TUI_DUTCH_LANGUAGE, TUI_LANGUAGE } from '@taiga-ui/i18n';
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideTaiga } from '@taiga-ui/core';
+import { iceTheme } from './ice-theme';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -17,6 +18,7 @@ export const appConfig: ApplicationConfig = {
 
     { provide: LOCALE_ID, useValue: 'nl' },
     provideTaiga({}),
+    iceTheme,
     {
       provide: TUI_LANGUAGE,
       useValue: signal(TUI_DUTCH_LANGUAGE),
