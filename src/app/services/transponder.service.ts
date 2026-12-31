@@ -15,7 +15,7 @@ export class TransponderService {
 
   add(code: string, name: string): string | null {
     const normalized = this.normalizeCode(code);
-    if (!normalized) {
+    if (!this.isValidCode(normalized)) {
       return 'Voer een geldige transpondercode in.';
     }
 
@@ -72,11 +72,18 @@ export class TransponderService {
     return code.trim().replace(/\s+/g, '').toUpperCase();
   }
 
+  private storedCode(): string {
+    const raw = globalThis.localStorage?.getItem('chipCode')?.trim() ?? '';
+    if (!raw.startsWith('"')) return raw;
+    const value: unknown = JSON.parse(raw);
+    return typeof value === 'string' ? value : '';
+  }
+
   private readChips(): readonly Transponder[] {
     try {
       const raw = globalThis.localStorage?.getItem('cad.chips');
       if (!raw) {
-        const legacyCode = globalThis.localStorage?.getItem('chipCode')?.trim();
+        const legacyCode = this.storedCode();
         if (!legacyCode) {
           return [];
         }
@@ -126,7 +133,7 @@ export class TransponderService {
 
   private readActiveCode(): string | null {
     try {
-      const stored = globalThis.localStorage?.getItem('chipCode')?.trim();
+      const stored = this.storedCode();
       if (stored) {
         const code = this.normalizeCode(stored);
         if (this.isValidCode(code) && this.chips().some((chip) => chip.code === code)) {
@@ -145,7 +152,7 @@ export class TransponderService {
   }
 
   private isValidCode(code: string): boolean {
-    return /^[A-Z0-9][A-Z0-9-]{1,31}$/.test(code);
+    return /^[A-Z0-9_-]{1,64}$/.test(code);
   }
 
   private persistChips(): void {

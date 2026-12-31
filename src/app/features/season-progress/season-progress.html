@@ -1,0 +1,140 @@
+<h1 tuiTitle>Progressie</h1>
+<cad-season-goal
+  [code]="vm.store.code()"
+  [year]="vm.year"
+  [distance]="vm.goalTotals().distance"
+  [incomplete]="
+            !!vm.store.current().message ||
+            vm.store.current().pending ||
+            vm.goalTotals().missing > 0
+          " />
+<label
+  >IJsbaan<tui-textfield tuiTextfieldSize="m" [stringify]="vm.rinkName"
+    ><select
+      tuiSelect
+      aria-label="IJsbaan"
+      [items]="vm.rinkOptions()"
+      [ngModel]="vm.rink()"
+      (ngModelChange)="vm.rink.set($event)"></select></tui-textfield
+></label>
+@if (vm.comparison(); as c) {
+<section tuiCardLarge tuiAppearance="floating">
+  <h2 tuiTitle>Seizoenen</h2>
+  <div class="compare">
+    @for (t of c.summaries; track $index) {
+    <div>
+      <small><i></i>{{ vm.year - $index }} / {{ vm.year - $index + 1 }}</small
+      ><strong>{{ vm.num(t.distance / 1000, 2) }} km</strong
+      ><small
+        >{{ t.count }} {{ t.count === 1 ? "training" : "trainingen" }}<br />{{ t.laps }} rondes<br />{{ vm.num(t.seconds
+        / 3600) }} uur</small
+      >
+      @if (t.missing) {
+      <small>{{ t.missing }} zonder afstand</small>
+      }
+    </div>
+    }
+  </div>
+  <tui-bar-chart
+    class="distance-bars"
+    [value]="vm.monthSeries()"
+    (tapColumn)="vm.month.set($event)"
+    aria-label="Maandafstanden van juli tot juni, huidig en vorig seizoen" />
+  <div class="row">
+    @for (m of vm.months; track m; let i = $index) {<button
+      tuiButton
+      size="s"
+      [appearance]="(vm.month() === i) ? 'primary' : 'secondary'"
+      (click)="vm.month.set(i)"
+      [attr.aria-pressed]="vm.month() === i">
+      {{ m }}</button
+    >}
+  </div>
+  <p class="summary">
+    {{ vm.months[vm.month()] }} · {{ vm.num(c.summaries[0].months[vm.month()] / 1000, 2) }} km tegenover {{
+    vm.num(c.summaries[1].months[vm.month()] / 1000, 2) }} km
+  </p>
+  <small
+    >Juli t/m juni. Het huidige seizoen loopt nog. Afstand telt alle gemelde rondes op banen met bekende lengte, ook
+    tijdens pauzes.</small
+  >
+</section>
+<section tuiCardLarge tuiAppearance="floating">
+  <h2 tuiTitle>Afstand · geladen trainingen</h2>
+  <small>Beide seizoenen samen, alleen bekende afstanden. De week loopt van maandag t/m zondag in Nederland.</small>
+  @for (a of c.distances.longest; track a.activityId) {
+  <button tuiButton size="s" appearance="secondary" class="listrow history" (click)="vm.open(a)">
+    <b>Langste training<small>{{ vm.stamp(a) }} · {{ a.location }}</small></b
+    ><strong>{{ vm.km(a) }} km ›</strong>
+  </button>
+  } @empty {
+  <p>Geen bekende afstand.</p>
+  } @for (week of c.distances.weeks; track week.start) {
+  <details class="week-best">
+    <summary>Beste week vanaf {{ vm.localDate(week.start) }} · {{ vm.num(week.distance / 1000, 2) }} km</summary>
+    @for (a of week.rides; track a.activityId) {
+    <button tuiButton size="s" appearance="secondary" class="listrow history" (click)="vm.open(a)">
+      <b>{{ a.location }}<small>{{ vm.stamp(a) }}</small></b
+      ><strong>{{ vm.km(a) }} km ›</strong>
+    </button>
+    }
+  </details>
+  }
+</section>
+<section tuiCardLarge tuiAppearance="floating">
+  <h2 tuiTitle>Beste reeksen per seizoen</h2>
+  @if (c.incomplete) {
+  <p class="summary">Niet alle rondetijden zijn beschikbaar. Alleen de gemeten reeksen hieronder tellen mee.</p>
+  }
+  <small
+    >{{ vm.year }} / {{ vm.year + 1 }} tegenover {{ vm.year - 1 }} / {{ vm.year }} · pauzes, gemiste rondes en
+    tijdsprongen onderbreken reeksen.</small
+  >
+  <small
+    >Bij gelijke tijden binnen één seizoen zie je de recentste training. Tik op een tijd om de rit te openen.</small
+  >
+  <div class="record"><span>Doel</span><span>Huidig</span><span>Vorig</span></div>
+  @for (row of c.table; track $index) {
+  <div class="record">
+    <b>{{ vm.title(row.e) }}</b>
+    @for (e of [row.now, row.before]; track $index) { @if (e) {
+    <button
+      tuiButton
+      size="s"
+      [appearance]="e.value === row.e.value ? 'primary' : 'secondary'"
+      [attr.aria-label]="
+                            vm.title(e) +
+                            ' · ' +
+                            vm.result(e) +
+                            ' · ' +
+                            vm.stamp(e.activity)
+                          "
+      (click)="vm.open(e.activity, e)">
+      {{ vm.result(e) }}
+    </button>
+    } @else {
+    <span>–</span>
+    } }
+  </div>
+  } @empty {
+  <p>Geen volledige reeksen beschikbaar.</p>
+  }
+  <small
+    >Blauw geeft de beste prestatie aan. ≈ Deelronde geschat bij constante snelheid. Baanlengtes kunnen
+    verschillen.</small
+  >
+</section>
+@if (c.current.length || c.previous.length) {
+<section tuiCardLarge tuiAppearance="floating">
+  <h2 tuiTitle>Opbouw per seizoen</h2>
+  <cad-training-charts mode="seasons" [current]="c.current" [previous]="c.previous" />
+</section>
+<section tuiCardLarge tuiAppearance="floating">
+  <h2 tuiTitle>Verdeling rondetijden</h2>
+  <cad-training-charts
+    mode="distribution"
+    [activity]="c.current[0] || c.previous[0]"
+    [current]="c.current"
+    [previous]="c.previous" />
+</section>
+} }

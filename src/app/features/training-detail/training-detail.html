@@ -1,0 +1,412 @@
+@if (vm.activity(); as ride) {
+<div class="dashboard">
+  <div>
+    <div class="row heading">
+      <h1 tuiTitle>{{ vm.page() === "" ? "Laatste training" : "Training" }}</h1>
+      <button
+        tuiButton
+        size="s"
+        appearance="secondary"
+        class="link"
+        [disabled]="vm.store.busy()"
+        (click)="vm.refresh()">
+        ↻ Vernieuwen
+      </button>
+    </div>
+    <section tuiCardLarge tuiAppearance="floating" class="hero">
+      <div class="eyebrow">{{ vm.date(ride) }}</div>
+      <h2 tuiTitle>{{ ride.location }}</h2>
+      <div class="distance">{{ vm.km(ride) }} <span>km</span></div>
+      <div class="herorow">
+        <div><b>{{ ride.lapCount }}</b>Rondes</div>
+        <div><b>{{ ride.totalTrainingTime || "–" }}</b>Duur</div>
+        <div><b>{{ ride.trackLength || "–" }} m</b>Baanlengte</div>
+      </div>
+    </section>
+    <div class="metrics">
+      <div>
+        Snelste ronde<b>{{ vm.num(ride.bestLap.duration, 3) }} <em>s</em></b>
+      </div>
+      <div>
+        Gem. snelheid<b>{{ vm.num(ride.averageSpeed, 2) }} <em>km/u</em></b>
+      </div>
+      <div>
+        Topsnelheid<b>{{ vm.valid(ride.bestLap.speed) ? vm.num(ride.bestLap.speed, 2) : "–" }} <em>km/u</em></b>
+      </div>
+      <div>
+        Mediaan<b>{{ vm.num(ride.medianTime, 3) }} <em>s</em></b>
+      </div>
+    </div>
+    @if (!ride.trackLength) {
+    <p tuiNotification appearance="warning" role="alert">Baanlengte onbekend. Afstand en records zijn niet berekend.</p>
+    } @if (ride.laps.length && ride.laps.length !== ride.lapCount) {
+    <small role="status"
+      >Van {{ ride.lapCount }} gemelde rondes zijn er {{ ride.laps.length }} geladen. De analyse gebruikt alleen deze
+      rondes.</small
+    >
+    } @if (vm.insights().length) {
+    <section tuiCardLarge tuiAppearance="floating" class="insight">
+      <div class="eyebrow">Deze training · actieve rondes</div>
+      @for (line of vm.insights(); track line) {
+      <p>{{ line }}</p>
+      }
+    </section>
+    } @if (ride.laps.length) {
+    <section tuiCardLarge tuiAppearance="floating" id="rondes">
+      <cad-lap-chart [activity]="ride" [blocks]="vm.blocks()" [(cursor)]="vm.cursor" [range]="vm.range()" />
+    </section>
+    }
+  </div>
+  <aside>
+    @if (vm.page() === "") {
+    <cad-season-goal
+      [code]="vm.store.code()"
+      [year]="vm.year"
+      [distance]="vm.goalTotals().distance"
+      [incomplete]="
+                      !!vm.store.current().message ||
+                      vm.store.current().pending ||
+                      vm.goalTotals().missing > 0
+                    " />
+    } @if (vm.page() === "" && vm.recentDistances().length > 1) {
+    <section tuiCardLarge tuiAppearance="floating">
+      <h2 tuiTitle>Afstand recente trainingen</h2>
+      <tui-bar-chart class="distance-bars" [value]="vm.recentSeries()" aria-label="Afstanden van oud naar nieuw" /> @for
+      (bar of vm.recentDistances(); track $index) { <small>{{bar.label}}</small> }
+    </section>
+    } <cad-standings [compact]="true" />
+    <section tuiCardLarge tuiAppearance="floating">
+      <h2 tuiTitle>Recente trainingen</h2>
+      @for (r of vm.store.rows().slice(0, 4); track r.activityId) {
+      <a
+        tuiLink
+        class="recent"
+        [routerLink]="['/trainingen', r.activityId]"
+        [attr.aria-current]="
+                        r.activityId === vm.store.selected() ? 'page' : null
+                      ">
+        <span>{{ r.location }}<small>{{ vm.date(r) }}</small></span
+        ><strong>{{ vm.km(r) }} km</strong>
+      </a>
+      }
+      <a tuiLink class="more" routerLink="/trainingen">Alle trainingen →</a>
+    </section>
+  </aside>
+  <div class="analysis">
+    <section tuiCardLarge tuiAppearance="floating" class="ride-compare">
+      <h2 tuiTitle>Training vergelijken</h2>
+      @if (vm.previousRide(); as ref) {
+      <label
+        >Zelfde baan · {{ ride.trackLength }} m
+        <tui-textfield tuiTextfieldSize="m" [stringify]="vm.rideName"
+          ><select
+            tuiSelect
+            aria-label="Vergelijkbare training"
+            [items]="vm.peers()"
+            [ngModel]="ref"
+            (ngModelChange)="vm.reference.set($event.activityId)"></select
+        ></tui-textfield>
+      </label>
+      @if (vm.difference(); as d) {
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Vergelijking van rondetijden">
+        <table tuiTable>
+          <thead>
+            <tr>
+              <th tuiTh scope="col">Actief</th>
+              <th tuiTh scope="col">Deze rit</th>
+              <th tuiTh scope="col">Referentie</th>
+              <th tuiTh scope="col">Verschil</th>
+            </tr>
+          </thead>
+          <tbody tuiTbody>
+            <tr>
+              <th tuiTh scope="col">Gemiddeld</th>
+              <td tuiTd>{{ vm.num(d.here.mean, 3) }} s</td>
+              <td tuiTd>{{ vm.num(d.there.mean, 3) }} s</td>
+              <td tuiTd>{{ vm.delta(d.mean) }}</td>
+            </tr>
+            <tr>
+              <th tuiTh scope="col">Snelste</th>
+              <td tuiTd>{{ vm.num(d.here.best, 3) }} s</td>
+              <td tuiTd>{{ vm.num(d.there.best, 3) }} s</td>
+              <td tuiTd>{{ vm.delta(d.best) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <small
+        >{{ d.here.count }} van {{ ride.lapCount }} rondes tegenover {{ d.there.count }} van {{ ref.lapCount }}. Pauzes
+        tellen niet mee.</small
+      >
+      } @else {
+      <p>Onvoldoende geldige rondetijden om deze trainingen te vergelijken.</p>
+      } } @else {
+      <small>Geen eerdere training op dezelfde baan met bekende, gelijke baanlengte.</small>
+      }
+    </section>
+    @if (ride.laps.length) {
+    <section tuiCardLarge tuiAppearance="floating">
+      <div class="row">
+        <h3 tuiTitle>Selectie</h3>
+        @if (vm.stats().fastest >= 0) {
+        <button
+          tuiButton
+          size="s"
+          appearance="secondary"
+          class="link"
+          (click)="
+                            vm.focusRange({
+                              start: vm.stats().fastest,
+                              end: vm.stats().fastest,
+                            })
+                          ">
+          Snelste
+        </button>
+        }
+        <button
+          tuiButton
+          size="s"
+          appearance="secondary"
+          class="link"
+          (click)="vm.first = 1; vm.last = ride.laps.length; vm.edit()">
+          Alle rondes
+        </button>
+      </div>
+      <div class="pair">
+        <label
+          >Van ronde<tui-textfield tuiTextfieldSize="m"
+            ><input
+              tuiInputNumber
+              [min]="1"
+              [max]="ride.laps.length"
+              [ngModel]="vm.first"
+              (ngModelChange)="vm.first = $event; vm.edit()" /></tui-textfield
+        ></label>
+        <label
+          >Tot en met<tui-textfield tuiTextfieldSize="m"
+            ><input
+              tuiInputNumber
+              [min]="vm.first"
+              [max]="ride.laps.length"
+              [ngModel]="vm.last"
+              (ngModelChange)="vm.last = $event; vm.edit()" /></tui-textfield
+        ></label>
+      </div>
+      <div class="row bounds">
+        <button tuiButton size="s" appearance="secondary" (click)="vm.mark(true)">
+          Start bij {{ vm.cursor() + 1 }}
+        </button>
+        <button tuiButton size="s" appearance="secondary" (click)="vm.mark(false)">
+          Einde bij {{ vm.cursor() + 1 }}
+        </button>
+      </div>
+      @if (vm.validRange()) {
+      <p class="summary">
+        {{ vm.last - vm.first + 1 }} {{ vm.first === vm.last ? "ronde" : "rondes" }} · {{ ride.trackLength ? vm.num(
+        ((vm.last - vm.first + 1) * ride.trackLength) / 1000, 2 ) + " km" : "–" }} · {{ vm.rangeStats().complete ?
+        vm.clock(vm.rangeStats().total) : "–" }}
+        <br />Gem. {{ vm.rangeStats().complete ? vm.num(vm.rangeStats().mean, 2) : "–" }} s per ronde
+      </p>
+      } @else {
+      <p tuiNotification appearance="warning" role="alert">Kies een geldige reeks van 1 tot {{ ride.laps.length }}.</p>
+      }
+      <div class="row">
+        <tui-textfield tuiTextfieldSize="m"
+          ><select
+            tuiSelect
+            aria-label="Bloktype"
+            [items]="vm.labels"
+            [ngModel]="vm.label"
+            (ngModelChange)="vm.label = $event"></select
+        ></tui-textfield>
+        <button
+          tuiButton
+          size="s"
+          appearance="primary"
+          class="primary"
+          (click)="vm.saveBlock()"
+          [disabled]="!vm.validRange()">
+          Blok opslaan
+        </button>
+      </div>
+      @if (vm.saved()) {
+      <small role="status">{{ vm.saved() }}</small>
+      }
+    </section>
+    <section tuiCardLarge tuiAppearance="floating">
+      <div class="row">
+        <h2 tuiTitle>Trainingsblokken</h2>
+        @if (vm.store.journal().blocks) {
+        <button
+          tuiButton
+          size="s"
+          appearance="secondary"
+          class="link"
+          (click)="
+                            vm.store.update({ blocks: undefined }); vm.saved.set('')
+                          ">
+          Herstel indeling
+        </button>
+        }
+      </div>
+      <small>Schatting op basis van rondetijd. Kies een blok om grenzen of type te wijzigen.</small>
+      <details class="method">
+        <summary>Hoe werkt de indeling?</summary>
+        <small
+          >Ten opzichte van de mediaan valt een ronde vanaf 65% langer onder pauze, boven 10% langer onder herstel en
+          meer dan 6% korter onder interval. Eén snelle ronde heet versnelling. Rustige rondes aan het begin of einde
+          heten in- of uitrijden. De overige rondes vormen duurblokken.</small
+        >
+      </details>
+      <div class="strip" aria-hidden="true">
+        @for (b of vm.blockRows(); track b.start) {
+        <span [style.flex]="b.end - b.start + 1" [attr.data-kind]="b.label"></span>
+        }
+      </div>
+      <div class="scroll">
+        @for (b of vm.blockRows(); track b.start) {
+        <button
+          tuiButton
+          size="s"
+          [appearance]="vm.range()[0]===b.start && vm.range()[1]===b.end ? 'primary' : 'secondary'"
+          class="listrow"
+          (click)="vm.focusRange(b, b.label)"
+          [class.chosen]="
+                            vm.range()[0] === b.start && vm.range()[1] === b.end
+                          ">
+          <b>{{ b.label }}</b><small>{{ b.start + 1 }}–{{ b.end + 1 }}</small
+          ><strong>{{ b.stats.complete ? vm.num(b.stats.mean, 2) + " s" : "–" }}</strong><span>›</span>
+        </button>
+        }
+      </div>
+    </section>
+    @if (vm.session().length) {
+    <section tuiCardLarge tuiAppearance="floating">
+      <h2 tuiTitle>Beste reeksen</h2>
+      <small
+        >Pauzes en onderbrekingen splitsen een reeks. Tik op een resultaat om de rondes te bekijken. Tijden in min:sec
+        of seconden.</small
+      >
+      @for (e of vm.session(); track $index) {
+      <button tuiButton size="s" appearance="secondary" class="listrow" (click)="vm.focusRange(e)">
+        <b>{{ vm.title(e) }}</b><small>{{ ride.laps[e.start].lapNr }}–{{ ride.laps[e.end].lapNr }}</small
+        ><strong>{{ vm.result(e) }}</strong><span>›</span>
+      </button>
+      }
+      <small>≈ Geschat met constante snelheid binnen een deelronde. De selectie toont de hele rondes.</small>
+    </section>
+    }
+    <section tuiCardLarge tuiAppearance="floating">
+      <h2 tuiTitle>
+        <button
+          tuiButton
+          size="s"
+          appearance="secondary"
+          class="row wide"
+          (click)="vm.detail.set(!vm.detail())"
+          [attr.aria-expanded]="vm.detail()">
+          Alle rondetijden {{vm.detail() ? "−" : "+"}}
+        </button>
+      </h2>
+      @if (vm.detail()) {
+      <div class="scroll table-wrap" tabindex="0" role="region" aria-label="Alle rondetijden">
+        <table tuiTable>
+          <thead>
+            <tr>
+              <th tuiTh scope="col">Ronde</th>
+              <th tuiTh scope="col">Tijd</th>
+              <th tuiTh scope="col">km/u</th>
+              <th tuiTh scope="col">Gem. 5 (s)</th>
+              <th tuiTh scope="col">Actief</th>
+            </tr>
+          </thead>
+          <tbody tuiTbody>
+            @for (l of ride.laps; track $index) {
+            <tr [class.chosen]="vm.cursor() === $index">
+              <td tuiTd>
+                <button
+                  tuiButton
+                  size="s"
+                  appearance="secondary"
+                  class="link"
+                  [attr.aria-label]="'Kies ronde ' + l.lapNr"
+                  (click)="
+                                      vm.focusRange({ start: $index, end: $index })
+                                    ">
+                  {{ l.lapNr }}
+                </button>
+              </td>
+              <td tuiTd>{{ vm.clock(l.duration) }}</td>
+              <td tuiTd>
+                {{ vm.valid(vm.speed(l, ride.trackLength)) ? vm.num(vm.speed(l, ride.trackLength), 2) : "–" }}
+              </td>
+              <td tuiTd>{{ vm.rolling()[$index] !== null ? vm.num(vm.rolling()[$index]! / 5, 3) : "–" }}</td>
+              <td tuiTd>
+                {{ !vm.valid(l.duration) ? "Ongeldig" : vm.valid(vm.active()[$index].duration) ? "Ja" : "Pauze" }}
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (ride.trackLength) {
+      <cad-training-charts mode="ride" [activity]="ride" />
+      } }
+    </section>
+    } @else {
+    <section tuiCardLarge tuiAppearance="floating">Geen individuele rondetijden beschikbaar.</section>
+    }
+    <section tuiCardLarge tuiAppearance="floating">
+      <label
+        >Trainingsnotitie<tui-textfield>
+          <textarea
+            tuiTextarea
+            rows="3"
+            placeholder="Wat viel je op op het ijs?"
+            [ngModel]="vm.store.journal().note"
+            (ngModelChange)="vm.store.update({ note: $event })"></textarea>
+        </tui-textfield>
+      </label>
+      <small>Automatisch bewaard op dit apparaat.</small>
+    </section>
+    <section tuiCardLarge tuiAppearance="floating">
+      <details>
+        <summary>Techniek beoordelen</summary>
+        <small
+          >Beoordeel je techniek van 1 tot 5. Tik nogmaals om te wissen. Gemiddelden gelden voor deze transponder over
+          beide geladen seizoenen.</small
+        >
+        @for (c of vm.ratings(); track c.checkId) {
+        <div class="check">
+          <details>
+            <summary>{{ c.name }}</summary>
+            <p>{{ c.ezelsbruggetje }}</p>
+            <small>{{ c.effect }}</small>
+          </details>
+          <div class="row">
+            <div class="stars">
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+              <button
+                tuiButton
+                size="s"
+                [appearance]="(
+                                  vm.store.journal().ratings[c.checkId] === n
+                                ) ? 'primary' : 'secondary'"
+                [attr.aria-label]="c.name + ' ' + n + ' van 5'"
+                [attr.aria-pressed]="
+                                  vm.store.journal().ratings[c.checkId] === n
+                                "
+                (click)="vm.rate(c.checkId, n)">
+                {{ vm.store.journal().ratings[c.checkId] >= n ? "★" : "☆" }}
+              </button>
+              }
+            </div>
+            <small>Gem. {{ c.mean }} ({{ c.count }})</small>
+          </div>
+        </div>
+        }
+      </details>
+    </section>
+  </div>
+</div>
+}

@@ -1,0 +1,41 @@
+<h1 tuiTitle>Trainingen</h1>
+<section tuiCardLarge tuiAppearance="floating">
+  <tui-textfield tuiTextfieldSize="m"
+    ><input
+      tuiInput
+      aria-label="Zoek training"
+      placeholder="Zoek op ijsbaan of datum"
+      [ngModel]="vm.filter()"
+      (ngModelChange)="vm.filter.set($event)"
+  /></tui-textfield>
+  <div class="toggle filters">
+    @for (type of ["Beide", "Huidig", "Vorig"]; track type) {
+    <button
+      tuiButton
+      size="s"
+      [appearance]="(vm.season() === type) ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="vm.season() === type"
+      (click)="vm.season.set(type)">
+      {{ type }}
+    </button>
+    }
+  </div>
+  <label
+    >Sorteren op<tui-textfield tuiTextfieldSize="m"
+      ><select
+        tuiSelect
+        aria-label="Sorteren op"
+        [items]="vm.sortOrders"
+        [ngModel]="vm.order()"
+        (ngModelChange)="vm.order.set($event)"></select></tui-textfield
+  ></label>
+  <small>{{ vm.filtered().length }} {{ vm.filtered().length === 1 ? "training" : "trainingen" }}</small>
+  @for (r of vm.filtered(); track r.activityId) {
+  <button tuiButton size="s" appearance="secondary" class="listrow history" (click)="vm.open(r)">
+    <b>{{ r.location }}<small>{{ vm.date(r) }} · {{ r.lapCount }} rondes</small></b
+    ><strong>{{ vm.km(r) }} km</strong><span>›</span>
+  </button>
+  } @empty {
+  <p>Geen trainingen voor deze selectie.</p>
+  }
+</section>

@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+tui-axes {
+  block-size: var(--chart-height, 12rem);
+  margin: 1.75rem 0.5rem 2rem 3rem;
+}
+tui-line-chart {
+  position: absolute;
+  inset: 0;
+}
+.legend {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.legend i {
+  display: inline-block;
+  inline-size: 0.75rem;
+  block-size: 0.25rem;
+  margin-inline-end: 0.375rem;
+  vertical-align: middle;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  overflow: hidden;
+}
+.selected-range {
+  position: absolute;
+  inset-block: 0;
+  min-inline-size: 1px;
+  border-inline-start: 1px solid var(--tui-border-focus);
+  background: var(--tui-background-neutral-1);
+}

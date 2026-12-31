@@ -29,7 +29,7 @@
     <tr>
       <td tuiTd>{{ row.rank }}</td>
       <td tuiTd>
-        <bdi>{{ row.name || '—' }}</bdi>
+        <bdi>{{ row.name?.trim() ? row.name : row.chipCode || '—' }}</bdi>
       </td>
       <td tuiTd>{{ row.laps | number }}</td>
       @if (!preview()) {

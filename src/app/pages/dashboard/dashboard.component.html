@@ -1,9 +1,78 @@
 <main>
-  <h1 tuiTitle>Mijn IJstijden</h1>
-  <cad-transponder-manager />
-  <section aria-labelledby="week-heading">
-    <h2 tuiTitle id="week-heading">Weekklassement Haarlem</h2>
-    <cad-weekly-standings [preview]="true" />
-    <a tuiLink routerLink="/weekklassement" iconEnd="@tui.arrow-right">Volledig weekklassement</a>
-  </section>
+  <nav class="main-nav" aria-label="Hoofdnavigatie">
+    <a
+      tuiLink
+      routerLink="/"
+      routerLinkActive
+      #home="routerLinkActive"
+      [routerLinkActiveOptions]="{ exact: true }"
+      [attr.aria-current]="home.isActive ? 'page' : null"
+      >Overzicht</a
+    >
+    @if (vm.store.code()) {
+      <a tuiLink routerLink="/trainingen" routerLinkActive ariaCurrentWhenActive="page">Trainingen</a>
+    }
+    <a tuiLink routerLink="/klassement" routerLinkActive ariaCurrentWhenActive="page">Klassement</a>
+    @if (vm.store.code()) {
+      <a tuiLink routerLink="/progressie" routerLinkActive ariaCurrentWhenActive="page">Progressie</a
+      ><a tuiLink routerLink="/profiel" routerLinkActive ariaCurrentWhenActive="page">Profiel</a>
+    } @else {
+      <a tuiLink routerLink="/profiel">Profiel</a>
+    }
+  </nav>
+  @if (vm.store.storageError()) {
+    <p tuiNotification appearance="warning" role="alert">
+      Opslaan op dit apparaat mislukt. Controleer je browseropslag.
+    </p>
+  }
+  @if (vm.page() === 'klassement') {
+    <cad-standings />
+  } @else if (!vm.store.code()) {
+    <h1 tuiTitle>Mijn IJstijden</h1>
+    <cad-transponder-manager />
+    @if (!vm.store.code() && vm.page() === '') {
+      <section tuiCardLarge tuiAppearance="floating" aria-labelledby="week-heading" class="preview">
+        <h2 tuiTitle id="week-heading">Weekklassement Haarlem</h2>
+        <cad-weekly-standings [preview]="true" /><a tuiLink routerLink="/weekklassement">Volledig weekklassement</a>
+      </section>
+    }
+  } @else {
+    @if (vm.store.busy()) {
+      <div class="loading" role="status">Trainingen ophalen…</div>
+    }
+    @for (status of [vm.store.current(), vm.store.previous()]; track $index) {
+      @if (status.message) {
+        <div tuiNotification appearance="warning" role="alert">
+          {{ $first ? 'Dit seizoen' : 'Vorig seizoen' }} ·
+          {{ status.message }}
+          <button tuiButton size="s" appearance="secondary" class="link" (click)="vm.refresh()">Opnieuw</button>
+        </div>
+      }
+    }
+    @if (!vm.activity() && !vm.store.busy() && vm.page() === 'training') {
+      <section tuiCardLarge tuiAppearance="floating">
+        <h1 tuiTitle>Training niet gevonden</h1>
+        <p>Deze training staat niet bij de geladen trainingen van deze transponder.</p>
+        <a tuiLink routerLink="/trainingen">Bekijk alle trainingen</a>
+      </section>
+    } @else if (!vm.store.rows().length && !vm.store.busy()) {
+      <section tuiCardLarge tuiAppearance="floating">
+        <h2 tuiTitle>Geen trainingen geladen</h2>
+        <p>Controleer je transpondercode of kies een andere transponder.</p>
+        <a tuiLink routerLink="/profiel">Naar profiel</a>
+        <button tuiButton size="s" appearance="secondary" class="link" (click)="vm.refresh()">Verversen</button>
+      </section>
+    }
+    @switch (vm.page()) {
+      @case ('trainingen') {
+        <cad-training-history />
+      }
+      @case ('progressie') {
+        <cad-season-progress />
+      }
+      @default {
+        <cad-training-detail />
+      }
+    }
+  }
 </main>

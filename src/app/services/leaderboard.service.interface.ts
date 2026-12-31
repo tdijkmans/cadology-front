@@ -2,6 +2,7 @@ export type StandingsRow = {
   rank: number;
   pos: number;
   name: string | null;
+  chipCode?: string;
   laps: number;
   metres: number;
 };
