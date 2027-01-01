@@ -37,6 +37,16 @@ async function discover(
   now: Date,
   checkpoint = true,
 ) {
+  // Speedhive returns an unidentified location for a year with no rides yet.
+  // Without a rink identity this page cannot establish coverage or hide rides.
+  if (
+    page?.location?.id === 0 &&
+    page.location.trackLength === 0 &&
+    page.activityCount === 0 &&
+    Array.isArray(page.activities) &&
+    page.activities.length === 0
+  )
+    return { through: 0, done: true, size: 0 };
   if (
     page.location?.id !== rink.speedhive_id ||
     !Array.isArray(page.activities) ||
@@ -409,7 +419,7 @@ export async function run({
           }
           if (live) continue;
           const checkpoint = await state();
-          if (checkpoint.page_offset && (await room())) {
+          if (checkpoint?.page_offset && (await room())) {
             const offset = checkpoint.page_offset;
             await list(offset);
           }
