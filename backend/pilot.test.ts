@@ -171,6 +171,90 @@ test('Haarlem PostgreSQL pilot', async (t) => {
   };
   const leiden = { retry: false, backfill: false };
   await t.test(
+    'empty Speedhive year at Amsterdam midnight keeps sync running',
+    async () => {
+      await db('BEGIN');
+      try {
+        const beforeMidnight = new Date('2026-12-31T22:55:00Z');
+        const afterMidnight = new Date('2026-12-31T23:12:00Z');
+        const emptyYear = { ...list([]), location: { id: 0, trackLength: 0 } };
+        await run({
+          ...options,
+          now: beforeMidnight,
+          limit: 1,
+          get: async () => list([items[0]]),
+        });
+        await db('SELECT cadology.register_leiden($1)', [deVliet.id]);
+        const calls: string[] = [];
+        const source = async (path: string) => {
+          calls.push(path);
+          if (!path.startsWith('/locations/')) return get(path);
+          if (path.includes('year=2027')) return emptyYear;
+          const location = path.includes('/999/') ? deVliet : list().location;
+          return { ...list([]), location };
+        };
+        const next = {
+          ...options,
+          now: afterMidnight,
+          get: source,
+          backfill: true,
+          leiden: { ...leiden, backfill: true },
+        };
+        const result = await run(next);
+        assert.deepEqual(result.byRink.map((rink) => rink.queued), [0, 0]);
+        for (const id of [deVliet.id, 2822]) {
+          assert.ok(
+            calls.some((p) =>
+              p.startsWith('/locations/' + id + '/activities?year=2027'),
+            ),
+          );
+        }
+        assert.ok(calls.some((p) => p.includes('year=2025')));
+        assert.ok(calls.includes('/training/activities/5/sessions'));
+        const coverage = () =>
+          db('SELECT * FROM cadology.sync_state WHERE year=2027');
+        assert.deepEqual(await coverage(), []);
+
+        const newRide = ride(6, 'A', '2026-12-31T23:01:00Z');
+        await run({
+          ...next,
+          now: new Date('2026-12-31T23:39:00Z'),
+          get: async (path) =>
+            path.startsWith('/locations/2822/activities?year=2027')
+              ? list([newRide])
+              : source(path),
+        });
+        const checkpoint = await coverage();
+        assert.equal(checkpoint.length, 1);
+        assert.equal(checkpoint[0].last_count, 1);
+        await run({ ...next, now: new Date('2027-01-01T01:00:00Z') });
+        assert.deepEqual(await coverage(), checkpoint);
+        assert.deepEqual(
+          await db('SELECT status FROM cadology.activity WHERE speedhive_id=6'),
+          [{ status: 'complete' }],
+        );
+      } finally {
+        await db('ROLLBACK');
+      }
+    },
+  );
+  await t.test('invalid activity pages still fail validation', async () => {
+    const empty = { ...list([]), location: { id: 0, trackLength: 0 } };
+    for (const page of [
+      { ...empty, activityCount: 1 },
+      { ...empty, activities: items, activityCount: items.length },
+      { ...empty, activities: null },
+      { ...empty, location: { id: 0, trackLength: 400 } },
+      { ...empty, location: { id: 999, trackLength: 250 } },
+      { ...empty, location: { id: 2822, trackLength: 0 } },
+    ]) {
+      await assert.rejects(
+        run({ ...options, get: async () => page }),
+        /Invalid activity page|Unexpected track length/,
+      );
+    }
+  });
+  await t.test(
     'refused catalogue is attempted once and never blocks Haarlem; ambiguity fails closed',
     async () => {
       await db('BEGIN');
